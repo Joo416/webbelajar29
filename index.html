@@ -448,7 +448,7 @@ function qCard(x,id,save){
   else body=x.o.map((o,k)=>{const c=t==='multi'?x.a.includes(k):k===x.a,p=t==='multi'?(x.pick||[]).includes(k):k===x.pick;return `<div class="small" style="padding:4px 0;color:${c?'var(--b)':p?'var(--bad)':'var(--mut)'}">${c?' ':p?' ':'• '}${esc(o)}${p?' <i>(jawabanmu)</i>':''}</div>`}).join('')+(unans(x)?'<div class="small" style="color:var(--bad)">Tidak dijawab</div>':'');
   return `<div class="card">${x.teks?`<details style="margin-bottom:8px"><summary class="mut small">📖 Teks bacaan</summary><div class="exp">${fmt(x.teks)}</div></details>`:''}<b>${ok?'✅':'❌'} ${esc(x.q)}</b>${t==='essay'&&x.sc!=null?` <span class="mut small">(${x.sc}/100)</span>`:''}${body}${t!=='essay'&&x.e?`<div class="exp"> ${fmt(x.e)}</div>`:''}${srcLinks(x)}<div id="w_${id}">${x.aiw?`<div class="exp"> ${fmt(x.aiw)}</div>`:''}</div>${ok&&t!=='essay'||x.aiw?'':`<button class="btn alt full" onclick="whyReview('${id}')"> ${t==='essay'?'Nilai jawabanku':'Kenapa jawabanku salah?'}</button>`}</div>`;
 }
-async function explainAll(){const ids=Object.keys(RV).filter(i=>!RV[i].x.aiw&&!isOK(RV[i].x)).slice(0,10);for(const i of ids)await whyReview(i)}
+async function explainAll(){const ids=Object.keys(RV).filter(i=>!RV[i].x.aiw).slice(0,12);for(const i of ids)await whyReview(i)}
 
 /* ---- mesin kuis dengan semua jenis soal ---- */
 function saveProg(){try{localStorage.setItem(progKey(),JSON.stringify({qs:S.qs,i:S.i,sel:S.sel,dn:S.dn,sc:S.sc,flag:S.flag,exam:S.exam,left:S.left,mapel:S.mapel,sec:S.sec,retry:S.retry}))}catch(e){}}
@@ -486,8 +486,10 @@ async function finish(){
   const ans=S.qs.map((q,i)=>entry(q,i));S.ans=ans;S.score=ans.filter(isOK).length;
   const t=ans.length,p=Math.round(S.score/t*100),w=ans.filter(x=>!isOK(x));S.wrong=w;S.curId=null;const na=ans.filter(unans).length;
   $('app').innerHTML=`<div class="card"><div class="big">${p}</div><div style="text-align:center" class="mut">Benar ${S.score} dari ${t} • ${esc(S.mapel)}${S.exam?' • mode ujian':''}${na?` • ${na} tidak dijawab`:''}</div>
-    ${w.length?`<button class="btn full" onclick="retry()">🔁 Ulangi ${w.length} soal yang salah</button><button class="btn alt full" onclick="explainAll()">💡 Jelaskan semua yang salah</button>`:'<div style="text-align:center;margin-top:10px"> Semua benar!</div>'}<button class="btn alt full" onclick="S.tab='latihan';home()">Kembali</button></div>
-    ${w.map((x,i)=>qCard(x,'f'+i,()=>{if(S.curId)db.collection('hasil').doc(S.curId).update({detail:JSON.parse(JSON.stringify(S.ans))}).catch(()=>{})})).join('')}`;
+    ${w.length?`<button class="btn full" onclick="retry()">🔁 Ulangi ${w.length} soal yang salah</button>`:'<div style="text-align:center;margin:8px 0">Semua benar.</div>'}<button class="btn alt full" onclick="explainAll()">🤖 Jelaskan semua soal dengan AI</button><button class="btn alt full" onclick="S.tab='latihan';home()">Kembali</button></div>
+    <div class="card rb-card-head"><h3>📋 Rincian semua soal (${t})</h3><span class="rb-pill">${w.length} salah</span></div>
+    <div class="card"><div class="mut small">Yang benar diberi ✅ beserta pembahasan; yang salah diberi ❌ lengkap dengan kunci dan alasannya. Tekan “Jelaskan lebih detail” bila butuh penjelasan AI.<br><br><b>Sumber:</b> pembahasan mengikuti acuan kurikulum resmi (Kemendikdasmen/BSKAP, SNPMB) dan data global dari lembaga resmi yang dipakai saat soal dibuat.</div></div>
+    ${ans.map((x,i)=>qCard(x,'f'+i,()=>{if(S.curId)db.collection('hasil').doc(S.curId).update({detail:JSON.parse(JSON.stringify(S.ans))}).catch(()=>{})})).join('')}`;
   if(!S.retry)try{const r=await db.collection('hasil').add({uid:user.uid,kategori:S.sec,mapel:S.mapel,skor:S.score,total:t,mode:S.exam?'ujian':'latihan',detail:JSON.parse(JSON.stringify(ans)),waktu:firebase.firestore.FieldValue.serverTimestamp()});S.curId=r.id}catch(e){console.error(e)}
 }
 function redoWrong(id){const h=S.att.find(x=>x.id===id);S.sec=h.kategori;S.mapel=h.mapel;S.wrong=(h.detail||[]).filter(x=>!isOK(x));retry()}
@@ -875,7 +877,7 @@ async function existingQs(){
 }
 /* ---- tingkat & panduan ---- */
 // ✏️ [TEKS BISA DIUBAH] Daftar teks LV_SEK: Daftar tingkat kelas. PERHATIAN: tersimpan di soal; mengganti nama membuat soal lama tidak cocok filter.
-const LV_SEK=['SD Kelas 1','SD Kelas 2','SD Kelas 3','SD Kelas 4','SD Kelas 5','SD Kelas 6','SMP Kelas 7','SMP Kelas 8','SMP Kelas 9','SMA Kelas 10','SMA Kelas 11','SMA Kelas 12','SMK Kelas 10','SMK Kelas 11','SMK Kelas 12','TKA SD','TKA SMP','TKA SMA','TKA SMK','UTBK-SNBT','Umum'];
+const LV_SEK=['SD Kelas 1','SD Kelas 2','SD Kelas 3','SD Kelas 4','SD Kelas 5','SD Kelas 6','SMP Kelas 7','SMP Kelas 8','SMP Kelas 9','SMA Kelas 10','SMA Kelas 11','SMA Kelas 12','SMK Kelas 10','SMK Kelas 11','SMK Kelas 12','TKA SD','TKA SMP','TKA SMA','TKA SMK','UTBK-SNBT','SNBP','Universitas (S1)','Umum'];
 // ✏️ [TEKS BISA DIUBAH] Daftar teks CEFR: Label tingkat bahasa Inggris (CEFR).
 const CEFR=['A1 (pemula)','A2 (dasar)','B1 (menengah)','B2 (menengah atas)','C1 (mahir)'];
 function lvOptions(){if(SMK_FIELD[S.mapel])return['SMK Kelas 10','SMK Kelas 11','SMK Kelas 12','TKA SMK','Umum'];return isEng()?[...LV_SEK,...CEFR]:LV_SEK}
@@ -950,6 +952,35 @@ async function kurLatFetch(force,boxId){
   const b=$(boxId||'kurLat'),lv=kurLatLevel();if(b)b.innerHTML='<div class="mut small" style="margin-top:6px">⏳ Memeriksa kurikulum resmi terbaru…</div>';
   try{const k=await kurFetch20(S.mapel,lv,force);applyKur20(S.mapel,lv,k);kurLatHtml(k,boxId)}catch(e){if(b)b.innerHTML='<div class="warn" style="margin-top:6px">⚠️ '+esc(e.message)+'</div>'}
 }
+
+/* Pencarian pelajaran/topik: menyaring daftar topik mapel aktif dari semua tingkat. */
+function rbTopicCreate(enc){
+  let t=String(enc||'');try{t=decodeURIComponent(t)}catch(e){}
+  S.tab='buat';home();
+  setTimeout(function(){var g=document.getElementById('gt');if(g){g.value=t;try{g.focus()}catch(e){}}},80);
+}
+function topicSearch(q){
+  const box=document.getElementById('tresults');if(!box)return;
+  const key=String(q||'').trim().toLowerCase();
+  const contoh=(TOPICS[S.mapel]||[]).slice(0,3);
+  if(!key){box.innerHTML='<span class="mut small">Ketik untuk mencari. Contoh: '+esc(contoh.join(', ')||'pecahan, fotosintesis')+'</span>';return}
+  const pool=[];
+  const add=function(a){(a||[]).forEach(function(t){if(t&&pool.indexOf(t)<0)pool.push(t)})};
+  add(TOPICS[S.mapel]);
+  try{lvOptions().forEach(function(l){if(l!=='Umum')add(topicList(l))})}catch(e){}
+  const hit=pool.filter(function(t){return String(t).toLowerCase().indexOf(key)>=0}).slice(0,30);
+  if(!hit.length){
+    box.innerHTML='<div class="mut small">Tidak ada topik “'+esc(q)+'” di '+esc(S.mapel)+'. Kamu tetap bisa membuatnya: <button class="x" onclick="rbTopicCreate(\''+encodeURIComponent(q)+'\')">✨ Buat soal topik ini</button></div>';
+    return;
+  }
+  box.innerHTML=hit.map(function(t){
+    const e=encodeURIComponent(t);
+    return '<span style="display:inline-flex;gap:2px;align-items:center;margin:3px 4px 3px 0">'
+      +'<button class="x" style="background:var(--accent-soft);color:var(--tx)" onclick="rbSubStart(\''+e+'\',\'latihan\')">🎯 '+esc(t)+'</button>'
+      +'<button class="x" title="Buat soal topik ini" onclick="rbTopicCreate(\''+e+'\')">✨</button></span>';
+  }).join('')+'<div class="small mut" style="margin-top:6px">Tekan topik untuk latihan, atau ✨ untuk membuat soal baru dari topik itu.</div>';
+}
+
 function pLatihan(){
   let pr=null;try{pr=JSON.parse(localStorage.getItem(progKey()))}catch(e){}
   const lvs=lvOptions();
@@ -963,10 +994,9 @@ function pLatihan(){
     <label>Jumlah soal</label><select id="n"><option>5</option><option selected>10</option><option>25</option><option>50</option></select>
     <label style="display:flex;gap:8px;align-items:center;color:var(--tx)"><input type="checkbox" id="ex" style="width:18px"> Mode ujian (timer, bisa pindah soal, pembahasan setelah selesai)</label>
     <button class="btn full" onclick="start()">Mulai ▶</button><div id="msg" class="mut small" style="margin-top:10px"></div></div>
-    ${isUmum()?'':`<div class="card"><div class="rb-card-head"><h3>📚 Kurikulum & materi real-time</h3><span class="rb-pill">Kemendikdasmen/BSKAP</span></div><div class="mut small">Materi acuan ${esc(S.mapel)} untuk ${esc(kurLatLevel()||'tingkat ini')} dicek ke situs resmi, lalu dipakai saat membuat soal baru.</div><div class="row" style="margin-top:8px"><button class="btn alt full" onclick="kurLatFetch(false)">🔍 Periksa materi terbaru</button><button class="btn full" onclick="S.tab='buat';home()">✍️ Buat soal sesuai kurikulum</button></div><div id="kurLat"></div></div>`}
+    <div class="card"><div class="rb-card-head"><h3>🔎 Cari pelajaran / topik</h3><span class="rb-pill">cepat</span></div><div class="mut small" style="margin-bottom:8px">Ketik kata kunci untuk menemukan subtopik ${esc(S.mapel)}, lalu buka latihan atau buat soal dari topik itu.</div><input id="tsearch" placeholder="contoh: pecahan, fotosintesis, past tense" autocomplete="off" oninput="topicSearch(this.value)"><div id="tresults" class="rb-pill-row" style="margin-top:9px"></div></div>
     <div class="card"><h3>📊 Statistik <span class="mut small">(ketuk untuk detail)</span></h3><div id="stat" class="mut">Memuat...</div></div>
     <div class="card"><h3>🕘 Riwayat <span class="mut small">(ketuk untuk lihat soal)</span></h3><div id="hist" class="mut">Memuat...</div></div>`;
-  if(!isUmum())kurLatFetch(false);
   loadHist();
 }
 /* ==========================================================================
@@ -984,51 +1014,6 @@ function rbSubStart(t,tab){
   try{sub=decodeURIComponent(sub)}catch(e){}
   S.sub=sub;S.tab=tab||'latihan';home();
 }
-function pKurikulum(){
-  const lv=kurLatLevel()||'SMA Kelas 10';
-  const topics=isUmum()?[]:topicList(lv);
-  const fase16=/Kelas (10|11|12)|SMA|SMK/.test(lv)?'E–F':/Kelas (7|8|9)|SMP/.test(lv)?'D':/Kelas [1-6]|SD/.test(lv)?'A–C':'—';
-  const minggu=[[],[],[],[]];
-  topics.forEach((t,i)=>minggu[Math.min(3,Math.floor(i/Math.max(1,Math.ceil(topics.length/4))))].push(t));
-  const plan=minggu.filter(w=>w.length).map((w,i)=>`<div class="rb-step"><b>Minggu ${i+1}</b><div class="small mut">${w.map(esc).join(' • ')}</div><div class="row" style="margin-top:6px"><button class="btn alt" onclick="rbSubStart('${encodeURIComponent(w[0])}','buat')">✨ Buat soal topik ini</button></div></div>`).join('')
-    ||'<div class="rb-muted-box">Topik untuk tingkat ini belum tersedia di daftar lokal. Tekan “Periksa materi terbaru” untuk mengambil acuan resmi.</div>';
-  const khusus=SPECIAL_MAPEL.map(function(m){
-    const info=RB_SPECIAL_INFO[m],ok=rbCanSpecial(m);
-    if(!ok){
-      return '<div class="card" style="opacity:.92"><div class="rb-card-head"><h3>'+info.ico+' '+esc(m)+'</h3><span class="rb-pill">terkunci</span></div>'
-        +'<div class="small mut">Pelajaran spesial. Hanya admin dan akun yang diizinkan admin yang bisa membuka. Minta akses lewat menu Admin → Akses pelajaran spesial.</div></div>';
-    }
-    const tp=(TOPICS[m]||[]).slice(0,8);
-    return '<div class="card"><div class="rb-card-head"><h3>'+info.ico+' '+esc(m)+'</h3><span class="rb-pill y">izin aktif</span></div>'
-      +'<div class="small mut">'+esc(info.desc)+'</div>'
-      +'<div class="small" style="margin-top:6px"><b>Untuk siapa:</b> '+esc(info.pakai)+'</div>'
-      +'<div class="rb-pill-row" style="margin-top:8px">'+tp.map(function(t){return '<button class="x" onclick="rbSubStart(\''+encodeURIComponent(t)+'\',\'latihan\')">'+esc(t)+'</button>';}).join('')+'</div>'
-      +'<div class="row" style="margin-top:8px"><button class="btn full" onclick="S.mapel=\''+esc(m)+'\';S.tab=\'latihan\';S.sub=\'\';home()">🎯 Latihan '+esc(m)+'</button>'
-      +'<button class="btn alt full" onclick="S.mapel=\''+esc(m)+'\';S.tab=\'buat\';S.sub=\'\';home()">✨ Buat soal</button></div></div>';
-  }).join('');
-  $('pane').innerHTML=
-    '<div class="card rb-hero"><div class="rb-eyebrow">Kurikulum &amp; rencana belajar</div>'
-      +'<h2>'+esc(S.mapel)+' · '+esc(lv)+'</h2>'
-      +'<div class="rb-note">Acuan: Kurikulum Merdeka (fase '+fase16+'). Materi pokok diambil dari daftar resmi yang diperiksa ke situs Kemendikdasmen/BSKAP, lalu dipakai mesin untuk membuat soal. Data global dipakai hanya untuk konteks yang bisa diverifikasi.</div>'
-      +'<div class="rb-actions">'
-        +'<button class="btn" onclick="S.tab=\'latihan\';home()">🎯 Mulai latihan</button>'
-        +'<button class="btn alt" onclick="S.tab=\'buat\';home()">✨ Buat soal sesuai kurikulum</button>'
-        +'<button class="btn alt" onclick="S.tab=\'tutor\';home()">💬 Tanya tutor</button>'
-        +'<button class="btn alt" onclick="S.tab=\'panduan\';home()">📖 Panduan</button>'
-      +'</div></div>'
-    +(isUmum()?'':'<div class="card"><div class="rb-card-head"><h3>📚 Materi acuan real-time</h3><span class="rb-pill">sumber resmi</span></div><div class="mut small">Diperiksa otomatis saat tab ini dibuka. Hasilnya dipakai saat membuat soal baru agar sesuai kurikulum yang berlaku.</div><div class="row" style="margin-top:8px"><button class="btn alt full" onclick="kurLatFetch(true,\'kurTab\')">🔍 Periksa ulang materi</button></div><div id="kurTab"></div></div>')
-    +'<div class="rb-grid">'
-      +'<div class="card"><div class="rb-card-head"><h3>🗺️ Peta topik '+esc(lv)+'</h3><span class="rb-pill">'+topics.length+' topik</span></div>'
-        +(topics.length?topics.map(function(t){return '<button class="x" style="margin:3px" onclick="rbSubStart(\''+encodeURIComponent(t)+'\',\'latihan\')">'+esc(t)+'</button>';}).join(''):'<div class="rb-muted-box">Belum ada daftar topik lokal. Periksa materi terbaru di atas.</div>')
-        +'<div class="small mut" style="margin-top:8px">Menekan topik langsung membuka latihan dengan subtopik itu.</div></div>'
-      +'<div class="card"><div class="rb-card-head"><h3>🗓️ Rencana 4 minggu</h3><span class="rb-pill">dari daftar topik</span></div><div class="rb-flow">'+plan+'</div>'
-        +'<div class="rb-callout ok" style="margin-top:8px"><b>Pola yang terbukti:</b> baca singkat → tutup buku → jelaskan dengan kata sendiri → kerjakan 5 soal → ulangi topik lemah 2 hari kemudian.</div></div>'
-    +'</div>'
-    +'<div class="card"><div class="rb-card-head"><h3>🎓 Pelajaran spesial</h3><span class="rb-pill">izin admin</span></div>'
-      +'<div class="small mut" style="margin-bottom:8px">Dua pelajaran tambahan di luar mapel utama. Akses diberikan admin per akun; admin selalu bisa membuka.</div>'
-      +'<div class="rb-grid">'+khusus+'</div></div>';
-  if(!isUmum())kurLatFetch(false,'kurTab');
-}
 async function loadQs2(n){
   if(isUmum())return loadQs(n);
   const s=await db.collection('soal').where('uid','==',user.uid).where('kategori','==',S.sec).where('mapel','==',S.mapel).limit(600).get();
@@ -1044,7 +1029,7 @@ async function loadQs2(n){
 async function start(){
   S.sub=$('sub')?$('sub').value.trim():'';S.jenis=$('lt')?$('lt').value:'';S.lvl=$('lv')?$('lv').value:'';S.fresh=$('nw')?$('nw').checked:true;const ex=$('ex').checked;setTxt('msg','Memuat soal...');
   try{const qs=await loadQs2(+$('n').value);
-    if(!qs.length){setTxt('msg',S.lvl?`Tidak ada soal untuk tingkat ${S.lvl} dengan filter ini. Buat soal dengan tingkat itu di tab  Soal, atau pilih "Semua tingkat".`:'Tidak ada soal (cek subtopik/jenis soal atau buat soal dulu).');return}
+    if(!qs.length){setTxt('msg',S.lvl?`Tidak ada soal untuk tingkat ${S.lvl} dengan filter ini. Buat soal dengan tingkat itu di tab Buat Soal, atau pilih "Semua tingkat".`:'Tidak ada soal (cek subtopik/jenis soal atau buat soal dulu).');return}
     if(qs.length<+$('n').value)alert(`Hanya ${qs.length} soal tersedia untuk pilihan ini.`);
     initRun(qs,ex,false);
   }catch(e){setTxt('msg','Gagal: '+e.message)}
@@ -1112,7 +1097,7 @@ function drawBank(){
   const q=($('bq')?$('bq').value:'').toLowerCase().trim(),bt=$('bt')?$('bt').value:'',bj=$('bj')?$('bj').value:'';
   const rows=S.bank.filter(x=>(!q||String(x.q).toLowerCase().includes(q))&&(!bt||(bt==='__none'?!x.tingkat:x.tingkat===bt))&&(!bj||(x.tipe||'pg')===bj));
   setTxt('bsum',`${rows.length} dari ${S.bank.length} soal`);
-  $('bl').innerHTML=S.bank.length?(rows.length?rows.map(x=>x.id===S.edit?editForm(x):`<div class="gi"><div><b>${esc(x.q)}</b><div class="mut small">✅ ${esc(ansTxt(x))}${TL[x.tipe]?' • '+TL[x.tipe]:''}${x.tingkat?' •  '+esc(x.tingkat):''}${x.teks?' •  bacaan':''}${x.sub?' •  '+esc(x.sub):''}${x.sumber==='ai'?' • ':''}${x.src&&x.src.length?' •  '+x.src.length+' sumber':''}</div></div><button class="x" style="background:#242424;color:#f2f2f2" onclick="S.edit='${x.id}';drawBank()">Ubah</button><button class="x" onclick="del('${x.id}')">Hapus</button></div>`).join(''):'<div class="mut small">Tidak ada soal yang cocok dengan filter.</div>')+`<button class="btn alt full" onclick="expBank()">📤 Ekspor JSON (cadangan)</button><button class="btn red full" onclick="delAll()">Hapus semua soal ${esc(S.mapel)}</button>`:'Belum ada soal. Buat dengan  Soal atau tambah manual.';
+  $('bl').innerHTML=S.bank.length?(rows.length?rows.map(x=>x.id===S.edit?editForm(x):`<div class="gi"><div><b>${esc(x.q)}</b><div class="mut small">✅ ${esc(ansTxt(x))}${TL[x.tipe]?' • '+TL[x.tipe]:''}${x.tingkat?' •  '+esc(x.tingkat):''}${x.teks?' •  bacaan':''}${x.sub?' •  '+esc(x.sub):''}${x.sumber==='ai'?' • ':''}${x.src&&x.src.length?' •  '+x.src.length+' sumber':''}</div></div><button class="x" style="background:#242424;color:#f2f2f2" onclick="S.edit='${x.id}';drawBank()">Ubah</button><button class="x" onclick="del('${x.id}')">Hapus</button></div>`).join(''):'<div class="mut small">Tidak ada soal yang cocok dengan filter.</div>')+`<button class="btn alt full" onclick="expBank()">📤 Ekspor JSON (cadangan)</button><button class="btn red full" onclick="delAll()">Hapus semua soal ${esc(S.mapel)}</button>`:'Belum ada soal. Buat dengan tab Buat Soal atau tambah manual.';
 }
 // ✏️ [TEKS BISA DIUBAH] 🗂 TKA & Sekolah → Bank soal — fungsi delDupes(): tulisan yang tampil di web ada di dalam fungsi ini (di antara tanda > < atau di dalam tanda kutip).
 async function delDupes(){
@@ -1290,7 +1275,7 @@ function gradeOf13(lv){
   lv=String(lv||'');let m;
   if((m=lv.match(/^(?:SD|SMP|SMA|SMK) Kelas (\d+)/)))return[+m[1],+m[1]];
   if(/^TKA SMK/.test(lv))return[10,12];
-  if(/^TKA SD/.test(lv))return[4,6];if(/^TKA SMP/.test(lv))return[7,9];if(/^TKA SMA|UTBK/.test(lv))return[10,12];
+  if(/^TKA SD/.test(lv))return[4,6];if(/^TKA SMP/.test(lv))return[7,9];if(/^TKA SMA|UTBK|SNBP/.test(lv))return[10,12];
   return null;
 }
 function scopeOf13(lv){
@@ -1323,7 +1308,15 @@ async function genBase(){
   S.glv=lv;SRC=[];LT=0;busy('gb',true);
   const lang=isEng()?'Semua teks soal, opsi, kunci, dan teks bacaan HARUS dalam Bahasa Inggris penuh (full English, tanpa campuran Indonesia), tata bahasa sempurna. KHUSUS pembahasan ("e"): tulis dalam English lalu tambahkan baris baru yang diawali " Terjemahan:" berisi terjemahan Bahasa Indonesia dari pembahasan itu.':S.mapel==='Bahasa Indonesia'?'Gunakan Bahasa Indonesia baku sesuai PUEBI/KBBI.':'Gunakan Bahasa Indonesia.';
   const guide=levelGuide(lv);
-  const sys=`Kamu pembuat soal ${S.mapel} untuk ${S.sec==='trading'?'edukasi trading forex':'siswa Indonesia'}. ${bc?'Keluarkan HANYA JSON object {"teks":"teks bacaan informatif 120-200 kata yang berdasar sumber tepercaya","soal":[...]} dan semua soal harus bisa dijawab dari teks itu, tanpa teks lain dan tanpa markdown.':'Keluarkan HANYA JSON array valid tanpa teks lain dan tanpa markdown.'} Format item: {"q":"pertanyaan","o":["opsi1","opsi2","opsi3","opsi4"],"a":indeks_jawaban_benar,"e":"pembahasan singkat langkah demi langkah"}. ${jt13(jn,L)} ${lang}
+  const khusus=SPECIAL_MAPEL.indexOf(S.mapel)>=0;
+  const kurInfo=khusus
+    ? 'PELAJARAN SPESIAL: pakai kerangka ilmu '+S.mapel+' yang berlaku umum (bukan kurikulum sekolah Indonesia), fokus pada kehidupan sehari-hari, perilaku manusia, dan penerapan praktis; jangan memakai istilah kurikulum/jenjang/fase.'
+    : /^Universitas/.test(lv)
+      ? 'TINGKAT UNIVERSITAS: susun soal mengikuti silabus resmi program studi terkait (KPT/OBE Indonesia dan silabus universitas global terkemuka); gunakan studi kasus dan konsep tingkat S1; fakta harus dari sumber akademik/lembaga resmi.'
+      : /^SNBP/.test(lv)
+        ? 'SNBP: soal berbasis capaian pembelajaran kelas 10-12 secara utuh, menekankan penalaran dan keterkaitan konsep sesuai Kurikulum Merdeka terbaru.'
+        : 'Ikuti Kurikulum Merdeka terbaru untuk tingkat '+lv+' (acuan resmi Kemendikdasmen/BSKAP); jangan memakai materi di atas tingkat itu.';
+  const sys=`Kamu pembuat soal ${S.mapel} untuk ${S.sec==='trading'?'edukasi trading forex':'siswa Indonesia'}. ${kurInfo} ${bc?'Keluarkan HANYA JSON object {"teks":"teks bacaan informatif 120-200 kata yang berdasar sumber tepercaya","soal":[...]} dan semua soal harus bisa dijawab dari teks itu, tanpa teks lain dan tanpa markdown.':'Keluarkan HANYA JSON array valid tanpa teks lain dan tanpa markdown.'} Format item: {"q":"pertanyaan","o":["opsi1","opsi2","opsi3","opsi4"],"a":indeks_jawaban_benar,"e":"pembahasan singkat langkah demi langkah"}. ${jt13(jn,L)} ${lang}
 TINGKAT: ${lv}. PANDUAN: ${guide} SEMUA soal harus pas di tingkat ini: tidak lebih mudah dan tidak lebih sulit; istilah, angka, dan konteks lazim untuk tingkat itu.
 KEBARUAN (PENTING): kamu diberi daftar soal yang SUDAH ADA dan RANCANGAN per soal (gaya, konteks, proses berpikir). Ikuti rancangan nomor demi nomor. Dilarang mengulang, memparafrase, atau memakai kalimat pembuka, struktur, nama tokoh, konteks, atau angka yang sama dengan soal yang sudah ada maupun antar soal baru. Tiap soal menguji konsep/sub-topik yang berbeda.
 Aturan: soal jelas, tidak ambigu, tepat satu jawaban benar (kecuali jenis pilih-semua), ${math?'hitung ulang setiap perhitungan langkah demi langkah sebelum menetapkan kunci, ':'SETIAP fakta dan kunci jawaban harus didukung sumber tepercaya yang diberikan (utamakan resmi), jangan membuat soal dari fakta yang tidak bisa dipastikan, '}opsi tanpa awalan huruf, pengecoh masuk akal dan panjangnya seimbang. Rumus matematika ditulis LaTeX di antara \\\\( dan \\\\); semua backslash di dalam JSON wajib digandakan.`;
@@ -1375,7 +1368,26 @@ async function saveGen(){
 // ✏️ [TEKS BISA DIUBAH] ✨ TKA & Sekolah → Buat soal & kurikulum — fungsi drawGen(): tulisan yang tampil di web ada di dalam fungsi ini (di antara tanda > < atau di dalam tanda kutip).
 function drawGen(){
   if(!$('gres'))return;
-  $('gres').innerHTML=S.gen.length?`<div class="card"><h3>Pratinjau (${S.gen.length})</h3>${S.gen.map((x,i)=>`<div class="gi"><input type="checkbox" id="g${i}" checked><div>${x.teks&&(i===0||S.gen[i-1].teks!==x.teks)?`<div class="exp" style="margin-bottom:8px"> ${fmt(x.teks)}</div>`:''}<b>${i+1}. ${esc(x.q)}</b> ${TL[x.tipe]?`<span class="mut small">[${TL[x.tipe]}]</span>`:''}${x.uv?' <span class="small" style="color:#e8e8e8">⚠️ belum terverifikasi</span>':''}<div class="mut">${x.tipe==='essay'?'✅ '+esc(x.k)+((x.kw||[]).length?'<br> '+esc(x.kw.join(', ')):''):x.o.map((o,k)=>((x.tipe==='multi'?x.a.includes(k):k===x.a)?'✅ ':'• ')+esc(o)).join('<br>')}</div><div class="mut"> ${esc(x.e||'')}</div>${i===0?srcLinks(x):''}</div><button class="x" onclick="dropGen13(${i})">Tutup</button></div>`).join('')}<button class="btn full" onclick="saveGen()">💾 Simpan yang dicentang ke Bank Soal</button></div>`:'';
+  if(!S.gen||!S.gen.length){$('gres').innerHTML='';return}
+  const show=!!S.genShow;
+  $('gres').innerHTML='<div class="card"><div class="rb-card-head"><h3>Pratinjau ('+S.gen.length+')</h3>'
+    +'<label class="x" style="display:flex;gap:6px;align-items:center;font-weight:600;cursor:pointer"><input type="checkbox" style="width:16px" '+(show?'checked':'')+' onchange="S.genShow=this.checked;drawGen()"> Tampilkan kunci</label></div>'
+    +'<div class="mut small" style="margin-bottom:8px">Kunci jawaban dan pembahasan disembunyikan saat pembuatan. Keduanya baru tampil di Latihan/Tryout setelah kamu menjawab.</div>'
+    +S.gen.map((x,i)=>{
+      const o=(x.o||[]).map(function(t,k){return '<div class="small" style="padding:3px 0">'+esc(optL(k))+'. '+esc(t)+'</div>'}).join('');
+      const kunci=x.tipe==='essay'
+        ?'<div class="small">📝 Essay — jawaban ideal disembunyikan.</div>'
+        :(x.o||[]).map(function(t,k){const c=x.tipe==='multi'?(x.a||[]).includes(k):k===x.a;return '<div class="small" style="padding:3px 0">'+(c?'✅ ':'• ')+esc(t)+'</div>'}).join('');
+      return '<div class="gi"><input type="checkbox" id="g'+i+'" checked><div>'
+        +(x.teks&&(i===0||S.gen[i-1].teks!==x.teks)?'<details class="exp" style="margin-bottom:8px"><summary class="mut small" style="cursor:pointer">📖 Teks bacaan</summary>'+fmt(x.teks)+'</details>':'')
+        +'<b>'+esc(x.q)+'</b> '+(TL[x.tipe]?'<span class="mut small">['+TL[x.tipe]+']</span>':'')
+        +(x.uv?' <span class="small">⚠️ belum terverifikasi</span>':'')
+        +'<div class="mut">'+(show?kunci:o)+'</div>'
+        +(show&&x.e?'<div class="exp">💡 '+esc(x.e)+'</div>':'')
+        +(show&&i===0?srcLinks(x):'')
+        +'</div><button class="x" onclick="dropGen13('+i+')">Tutup</button></div>';
+    }).join('')
+    +'<button class="btn full" onclick="saveGen()">💾 Simpan yang dicentang ke Bank Soal</button></div>';
 }
 function dropGen13(i){const ck=S.gen.map((_,k)=>!$('g'+k)||$('g'+k).checked);S.gen.splice(i,1);ck.splice(i,1);drawGen();ck.forEach((c,k)=>{if($('g'+k))$('g'+k).checked=c})}
 
@@ -1916,9 +1928,11 @@ function gmodeSet20(m){
 function pBuat(){
   if(isUmum()){$('pane').innerHTML='<div class="card mut">Soal mapel <b>Umum (Trivia Dunia)</b> dibuat otomatis setiap kali Latihan dari data global tervalidasi (data negara PBB/Bank Dunia dan kutipan ensiklopedia), jadi tidak perlu dibuat manual. Pilih pelajaran lain untuk membuat soal dengan pilihan Kurikulum atau Umum.</div>';return}
   const L=isLang(),lvs=lvOptions().filter(l=>l!=='Umum'),cur=S.glv&&lvs.includes(S.glv)?S.glv:(SMK_FIELD[S.mapel]?lvs[0]:lvs[3]);
+  const spesial=SPECIAL_MAPEL.indexOf(S.mapel)>=0;
   let m0='kur';try{m0=localStorage.getItem('gmode20')==='umum'?'umum':'kur'}catch(e){}
+  if(spesial)m0='umum';
   $('pane').innerHTML=`<div class="card"><h3>✍️ Buat soal ${esc(S.mapel)} dengan AI</h3><div id="gcount" class="mut small" style="margin-bottom:8px">Memuat...</div>
-    <div class="stabs" id="gmodes"><button class="${m0==='kur'?'on':''}" data-m="kur" onclick="gmodeSet20('kur')"> Kurikulum Indonesia</button><button class="${m0==='umum'?'on':''}" data-m="umum" onclick="gmodeSet20('umum')">🌐 Umum (data global)</button></div><input type="hidden" id="gmode" value="${m0}"><div id="gmhint" class="mut small" style="margin:6px 0 4px"></div>
+    <div class="stabs" id="gmodes"><button class="${m0==='kur'?'on':''}" data-m="kur" onclick="gmodeSet20('kur')"> Kurikulum Indonesia</button><button class="${m0==='umum'?'on':''}" data-m="umum" onclick="gmodeSet20('umum')">🌐 Umum (data global)</button></div><input type="hidden" id="gmode" value="${m0}"><div id="gmhint" class="mut small" style="margin:6px 0 4px"></div>${spesial?`<div class="rb-callout ok" style="margin:0 0 8px"><b>${esc(S.mapel)}</b>: soal memakai ilmu ${esc(S.mapel)} murni dan konteks kehidupan sehari-hari, bukan kurikulum sekolah. Kunci jawaban disembunyikan saat pembuatan.</div>`:""}
     <label>Topik / materi spesifik</label><div class="row"><input id="gt" placeholder="${isEng()?'e.g. past tense, climate change':'contoh: pecahan, kalimat efektif, hukum Newton'}"><button class="btn alt" style="flex:0 0 auto" onclick="randTopic()">🎲 Acak</button></div><div id="gchips" style="margin-top:4px">${chipsHtml()}</div>
     <div class="row"><div><label>Jumlah</label><select id="gn"><option>5</option><option selected>10</option><option>20</option><option>25</option></select></div>
     <div><label>Jenis soal</label><select id="gj"><option>Pilihan ganda</option><option>Benar/Salah</option>${L?'<option>Pilih semua yang benar</option><option>Essay</option>':''}<option>Campuran</option></select></div></div>
@@ -1933,7 +1947,8 @@ function pBuat(){
 }
 // ✏️ [TEKS BISA DIUBAH] ✨ TKA & Sekolah → Buat soal & kurikulum — fungsi gen(): tulisan yang tampil di web ada di dalam fungsi ini (di antara tanda > < atau di dalam tanda kutip).
 async function gen(){
-  const mode=($('gmode')||{}).value||'kur',sel=$('gl');if(!sel)return genBase();
+  const spesial=SPECIAL_MAPEL.indexOf(S.mapel)>=0;
+  const mode=spesial?'umum':(($('gmode')||{}).value||'kur'),sel=$('gl');if(!sel)return genBase();
   if(mode==='kur'){
     const lv=sel.value;
     try{setTxt('gm',' Memeriksa kurikulum resmi terbaru ('+lv+')...');const k=await kurFetch20(S.mapel,lv);applyKur20(S.mapel,lv,k);renderKur20(k);window.KMETA20=(k.live&&k.kurikulum&&k.kurikulum!=='tidak tertera')?k.kurikulum:(k.live?'Kurikulum Merdeka':'baseline')}
@@ -1955,6 +1970,8 @@ function levelGuide(lv){
   else if(/^TKA SD/.test(g))b='Tes Kemampuan Akademik tingkat SD (akhir kelas 6): literasi dan numerasi berbasis stimulus singkat (teks/data), penalaran sederhana, sesuai capaian SD.';
   else if(/^TKA SMP/.test(g))b='Tes Kemampuan Akademik tingkat SMP (akhir kelas 9): literasi dan numerasi berbasis stimulus, penalaran 2-3 langkah, sesuai capaian SMP.';
   else if(/^TKA SMA/.test(g))b='Tes Kemampuan Akademik tingkat SMA (akhir kelas 12): penalaran berbasis teks/data, analisis, sesuai capaian SMA.';
+  else if(/^SNBP/.test(g))b='SNBP (Seleksi Nasional Berdasarkan Prestasi): berbasis rapor dan prestasi. Soal menguji penguasaan materi kelas 10-12 secara utuh, penalaran, dan koneksi antar konsep, bukan hafalan.';
+  else if(/^Universitas/.test(g))b='Tingkat universitas (S1): materi mengikuti silabus resmi program studi (kurikulum OBE/KPT Indonesia dan silabus universitas terkemuka dunia), kedalaman analitis, studi kasus, dan sumber akademik.';
   else if(/UTBK/.test(g))b='UTBK-SNBT: penalaran umum, pengetahuan dan pemahaman umum, pemahaman bacaan dan menulis, pengetahuan kuantitatif, literasi bahasa Indonesia dan Inggris, penalaran matematika. Soal HOTS berbasis teks/data, level tinggi.';
   else if(/^A1/.test(g))b='CEFR A1: sekitar 500 kata paling umum, kalimat sangat pendek, present simple/be, topik diri sendiri, keluarga, benda sehari-hari.';
   else if(/^A2/.test(g))b='CEFR A2: kosakata dasar sehari-hari, past simple, perbandingan, future dengan going to, teks pendek tentang rutinitas dan tempat.';
@@ -2272,7 +2289,7 @@ async function startTryout(){
   try{
     S.sub='';S.jenis='';S.lvl='';S.fresh=true;
     const qs=await loadQs2(n);
-    if(!qs.length){setTxt('tmsg','Bank soal kosong. Buat soal dulu di tab  Soal, atau pakai  Latihan.');return}
+    if(!qs.length){setTxt('tmsg','Bank soal kosong. Buat soal dulu di tab Buat Soal, atau pakai  Latihan.');return}
     if(qs.length<n)v21Toast('Hanya tersedia '+qs.length+' soal');
     initRun(qs,true,false);
     S.left=d*60;S.tryout21=true;startTimer();
@@ -2682,7 +2699,7 @@ input,select,textarea{background:var(--field)}
 <script src="bahasa-jp-data.js?v=20261121a"></script>
 <script src="bahasa-jp-data2.js?v=20261121a"></script>
 <script src="bahasa-jp-grammar.js?v=20261121a"></script>
-<script src="bahasa.js?v=20261128g"></script>
+<script src="bahasa.js?v=20261129b"></script>
 <script src="rb-core.js?v=20261128g"></script>
 <script src="rb-content.js?v=20261122h"></script>
 <script src="rb-ui.js?v=20261128g"></script>
@@ -2691,7 +2708,7 @@ input,select,textarea{background:var(--field)}
 <script src="rb-v33.js?v=20261121a"></script>
 <script src="rb-xau.js?v=20261128g"></script>
 <script src="rb-admin.js?v=20261128g"></script>
-<script src="rb-music.js?v=20261128g"></script>
-<link rel="stylesheet" href="rb-v35.css?v=20261128i">
+<script src="rb-music.js?v=20261129a"></script>
+<link rel="stylesheet" href="rb-v35.css?v=20261129a">
 </body>
 </html>

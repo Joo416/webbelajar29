@@ -238,7 +238,10 @@ function rb26Num(n) { return new Intl.NumberFormat('id-ID').format(Number(n) || 
 function rb26DayKey(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
 function rb26ParseKey(k) { const p = String(k).split('-').map(Number); return new Date(p[0], p[1] - 1, p[2]); }
 function rb26Act() { return (typeof v21Act === 'function') ? v21Act() : { days: {}, xp: 0 }; }
-function rb26UserName() { return ((window.user && (user.displayName || user.email)) || 'Siswa'); }
+function rb26UserName() {
+  const u = window.user || (typeof user !== 'undefined' ? user : null);
+  return (u && (u.displayName || u.email)) || 'Siswa';
+}
 function rb26FirstName() { return String(rb26UserName()).split(' ')[0]; }
 
 /* ==========================================================================
@@ -336,8 +339,8 @@ function homeBase() {
   if (S.mapel === 'Trading') S.mapel = (MAPEL.sekolah && MAPEL.sekolah[0]) || 'Bahasa Indonesia';
   /* Pelajaran spesial hanya untuk admin / akun yang diizinkan admin. */
   if (typeof rbCanSpecial === 'function' && !rbCanSpecial(S.mapel)) S.mapel = (MAPEL.sekolah && MAPEL.sekolah[0]) || 'Bahasa Indonesia';
-  if (['panduan', 'kurikulum', 'latihan', 'tryout', 'tutor', 'buat', 'bank'].indexOf(S.tab) < 0) S.tab = 'latihan';
-  const T = [['panduan', '📖 Panduan'], ['kurikulum', '🎓 Kurikulum'], ['latihan', '🎯 Latihan'], ['tryout', '📝 Tryout'], ['tutor', '💬 Tutor'], ['buat', '✨ Buat Soal'], ['bank', '🗂️ Bank Soal']];
+  if (['panduan', 'latihan', 'tryout', 'tutor', 'buat', 'bank'].indexOf(S.tab) < 0) S.tab = 'latihan';
+  const T = [['panduan', '📖 Panduan'], ['latihan', '🎯 Latihan'], ['tryout', '📝 Tryout'], ['tutor', '💬 Tutor'], ['buat', '✨ Buat Soal'], ['bank', '🗂️ Bank Soal']];
   $('app').innerHTML = '<div class="card v21-pick"><label style="margin-top:0">Pelajaran / topik</label>'
     + '<select onchange="S.mapel=this.value;S.gen=[];S.sub=\'\';pane()">' + mapelOptions() + '</select></div>'
     + '<div class="stabs">' + T.map(function (x) {
@@ -349,7 +352,6 @@ function pane() {
   const map = {
     beranda: pBeranda, papan: pPapan, kalender: pKalender, panduan: pPanduan,
     latihan: pLatihan, tryout: pTryout, tutor: pTutor,
-    kurikulum: (typeof pKurikulum === 'function' ? pKurikulum : pLatihan),
     buat: pBuat, bank: pBank,
     jurnal: (typeof pJurnal === 'function' ? pJurnal : pLatihan),
     xau: (typeof pXauNews === 'function' ? pXauNews : pLatihan),
@@ -486,6 +488,9 @@ function rb26WeekBars() {
 }
 
 function pBeranda() {
+  const box = document.getElementById('pane');
+  if (!box) return;
+  try {
   const a = rb26Act();
   const st = (typeof v21Streak === 'function' ? v21Streak(a) : 0);
   const tg = (typeof v21Target === 'function' ? v21Target() : 20);
@@ -514,7 +519,7 @@ function pBeranda() {
     + '<div class="rb-actions">'
       + '<button class="btn" onclick="v21Go(\'latihan\')">🎯 Latihan</button>'
       + '<button class="btn alt" onclick="v21Go(\'tryout\')">📝 Tryout</button>'
-      + '<button class="btn alt" onclick="v21Go(\'kurikulum\')">🎓 Kurikulum</button>'
+      + '<button class="btn alt" onclick="v21Go(\'buat\')">✨ Buat Soal</button>'
       + '<button class="btn alt" onclick="v21Go(\'tutor\')">💬 Tutor</button>'
     + '</div>'
     + '<div class="v21-target"><span>Target harian</span><select aria-label="Target harian" onchange="v21SetTarget(this.value)">'
@@ -540,6 +545,11 @@ function pBeranda() {
 
   if (typeof v21MiniBoard === 'function') v21MiniBoard();
   rb26StartClocks();
+  } catch (e) {
+    /* Satu data rusak (mis. progres lokal korup) tidak boleh membuat Beranda kosong. */
+    console.warn('Beranda:', e && e.message);
+    box.innerHTML = '<div class="card"><h3>🏠 Beranda</h3><div class="rb-callout none">Sebagian data progres tidak bisa dibaca (' + rb26Safe((e && e.message) || e) + '). Coba muat ulang; bila tetap, buka Latihan untuk melanjutkan belajar.</div><div class="rb-actions"><button class="btn" onclick="pBeranda()">🔄 Coba lagi</button><button class="btn alt" onclick="v21Go(\'latihan\')">🎯 Latihan</button></div></div>';
+  }
 }
 
 /* ==========================================================================
@@ -552,65 +562,66 @@ function pPanduan() {
   try { localStorage.setItem('rb_panduan_seen', '1'); } catch (e) { }
   const mapel = rb26Safe(S.mapel || 'Bahasa Indonesia');
   const step = (n, title, body) => '<div class="rb-step"><b>' + n + '. ' + title + '</b>' + body + '</div>';
-  const html = '<div class="card rb-hero"><div class="rb-eyebrow">Panduan pemakaian</div>'
-    + '<h2>Cara memakai Ruang Belajar dari awal sampai akhir</h2>'
-    + '<div class="rb-note">Ikuti urutan ini sekali. Setelah terbiasa, kamu bisa langsung lompat ke tab yang dibutuhkan. Pelajaran aktif sekarang: <b>' + mapel + '</b>.</div>'
-    + '<div class="rb-actions"><button class="btn" onclick="S.tab=\'latihan\';home()">🎯 Mulai latihan</button>'
-    + '<button class="btn alt" onclick="S.tab=\'buat\';home()">✨ Buat soal</button>'
-    + '<button class="btn alt" onclick="S.tab=\'tutor\';home()">💬 Tanya tutor</button>'
-    + '<button class="btn alt" onclick="v21Home()">🏠 Lihat progres</button></div></div>'
-
-    + '<div class="card"><div class="rb-card-head"><h3>🚦 Alur 7 langkah</h3><span class="rb-pill">urut dari atas</span></div>'
-    + '<div class="rb-flow">'
-      + step(1, 'Pilih pelajaran dan subtopik', '<div class="small mut">Di bagian paling atas tab Belajar ada menu <b>Pelajaran / topik</b>. Pilih mapel dulu (mis. Matematika). Subtopik, tingkat, dan jenis soal diatur saat memulai latihan. Mengganti pelajaran akan memuat bank soal pelajaran itu.</div>')
-      + step(2, 'Siapkan soal lebih dulu bila bank masih kosong', '<div class="small mut">Buka <b>✨ Buat Soal</b>, isi topik (boleh kosong untuk acak), pilih jumlah, lalu tekan <b>Buat soal</b>. Soal buatan AI otomatis masuk ke bank dan bisa langsung dilatih. Tab <b>Latihan</b> mengambil soal dari bank ini, jadi tanpa soal latihan tidak bisa dimulai.</div>')
-      + step(3, 'Latihan harian', '<div class="small mut">Di <b>🎯 Latihan</b> pilih subtopik, tingkat, jenis soal, dan jumlah soal. Biarkan <b>Utamakan soal yang belum pernah dikerjakan</b> tercentang agar soal tidak berulang. Mode ujian memberi timer dan pembahasan muncul setelah selesai. Tekan <b>Mulai ▶</b>.</div>')
-      + step(4, 'Jawab, lalu baca pembahasan', '<div class="small mut">Setiap jawaban langsung dinilai. Baca <b>pembahasan</b> walau jawabanmu benar: di situ letak langkah berpikirnya. Bila latihan terputus, kartu <b>Latihan belum selesai</b> muncul dan bisa dilanjutkan.</div>')
-      + step(5, 'Cek kurikulum dan tanya Tutor', '<div class="small mut">Tab <b>🎓 Kurikulum</b> menunjukkan materi acuan resmi untuk tingkatmu, peta topik, rencana 4 minggu, dan pelajaran spesial (Psikologi/Sosiologi) bila admin memberi izin. Tab <b>💬 Tutor</b> dipakai untuk bertanya bebas tentang materi; tutor selalu memakai mesin lokal bila server AI sedang sibuk.</div>')
-      + step(6, 'Uji dengan Tryout', '<div class="small mut">Tab <b>📝 Tryout</b> membuat simulasi berwaktu. Pilih jumlah soal dan durasi, kerjakan soal mudah dulu, dan biarkan waktu habis bila perlu — jawaban otomatis dikumpulkan. Skor tryout masuk ke riwayat dan peringkat.</div>')
-      + step(7, 'Cek hasil dan jaga streak', '<div class="small mut">Buka <b>🏠 Beranda</b> untuk melihat XP, akurasi, kalender konsistensi, dan papan peringkat. Tab <b>🗂️ Bank Soal</b> dipakai merapikan soal (cari, filter, hapus). Riwayat latihan ada di bagian bawah tab Latihan.</div>')
+  const html = '<div class="card rb-hero"><div class="rb-eyebrow">Panduan</div>'
+    + '<h2>Cara memakai Ruang Belajar</h2>'
+    + '<div class="rb-note">Baca sekali dari atas ke bawah. Tidak perlu dihafal: setiap tab menjelaskan dirinya sendiri. Pelajaran yang sedang aktif: <b>' + mapel + '</b>.</div>'
+    + '<div class="rb-kpis" style="margin-top:12px">'
+      + '<div class="rb-kpi"><b>1</b><span>pilih pelajaran</span></div>'
+      + '<div class="rb-kpi"><b>2</b><span>buat / pilih soal</span></div>'
+      + '<div class="rb-kpi"><b>3</b><span>latihan &amp; baca pembahasan</span></div>'
+      + '<div class="rb-kpi"><b>4</b><span>lihat progres</span></div>'
     + '</div></div>'
 
+    + '<div class="card"><div class="rb-card-head"><h3>Cukup 3 langkah untuk mulai hari ini</h3><span class="rb-pill">pemula</span></div>'
+      + '<div class="rb-flow">'
+        + step(1, 'Pilih pelajaran', '<div class="small mut">Di tab <b>Belajar</b>, buka menu <b>Pelajaran / topik</b> paling atas, lalu pilih mapel. Butuh topik tertentu? Ketik di kotak <b>Cari pelajaran / topik</b>.</div>')
+        + step(2, 'Siapkan soal', '<div class="small mut">Buka <b>Buat Soal</b>, tulis topik (atau tekan 🎲 Acak), pilih tingkat, lalu <b>Buat soal</b>. Soal masuk ke bank soal pelajaran itu. Kunci jawaban sengaja disembunyikan saat pembuatan agar kamu tidak melihatnya lebih dulu.</div>')
+        + step(3, 'Latihan dan baca pembahasan', '<div class="small mut">Buka <b>Latihan</b>, pilih jumlah soal, tekan <b>Mulai</b>. Jawaban dinilai setelah kamu menjawab. Di akhir sesi semua soal dirangkum: benar/salah, kunci, pembahasan, dan tombol minta penjelasan AI.</div>')
+      + '</div></div>'
+
+    + '<div class="card"><div class="rb-card-head"><h3>Alur 7 langkah lengkap</h3><span class="rb-pill">dari nol</span></div>'
+      + '<div class="rb-flow">'
+        + step(1, 'Masuk dengan akun Google', '<div class="small mut">Halaman masuk memakai akun yang sudah diizinkan admin. Setelah masuk kamu dibawa ke Beranda. Bila akun masih menunggu, tekan <b>Cek lagi</b> atau hubungi admin.</div>')
+        + step(2, 'Kenali bagian utama', '<div class="small mut"><b>Beranda</b> = progres, streak, kalender, peringkat. <b>Belajar</b> = panduan, latihan, tryout, tutor, buat soal, bank soal. <b>Trading</b> = news, radar, signal, alchemist, jurnal. Ada <b>Bahasa</b> untuk Inggris &amp; Jepang dan tombol <b>♪</b> untuk musik.</div>')
+        + step(3, 'Pilih pelajaran dan tingkat', '<div class="small mut">Tingkat menentukan kesulitan dan cakupan materi: SD 1–6, SMP 7–9, SMA 10–12, SMK, TKA, UTBK, SNBP, sampai tingkat universitas. Untuk Psikologi dan Sosiologi, materi mengikuti ilmu itu sendiri dan kehidupan sehari-hari, bukan kurikulum sekolah.</div>')
+        + step(4, 'Buat atau pilih soal', '<div class="small mut">Bank soal kosong? Buat dulu di <b>Buat Soal</b>. Sudah ada soal? Langsung ke <b>Latihan</b>. Kurikulum Indonesia (SD sampai SNBP dan universitas) dipakai saat membuat soal, jadi tidak ada tab kurikulum terpisah.</div>')
+        + step(5, 'Kerjakan latihan atau tryout', '<div class="small mut"><b>Latihan</b> bebas waktu dengan pembahasan setelah menjawab. <b>Tryout</b> memakai timer seperti ujian; jawaban dikumpulkan otomatis saat waktu habis. Kamu bisa menandai soal ragu.</div>')
+        + step(6, 'Baca hasil dan minta penjelasan', '<div class="small mut">Setelah selesai, semua soal muncul lagi: yang benar diberi tanda ✅ beserta pembahasan, yang salah ❌ beserta kunci dan alasannya. Tombol <b>Jelaskan semua</b> meminta AI menjelaskan lebih dalam. Soal yang salah bisa diulang.</div>')
+        + step(7, 'Jaga ritme dan pakai musik', '<div class="small mut">Beranda menunjukkan streak, XP, akurasi, dan kalender. Tombol <b>♪ Musik</b> membuka pemutar yang menutupi tab lain agar fokus; kecilkan menjadi bilah mini bila ingin tetap melihat halaman, dan aktifkan 🔁 agar lagu berjalan terus.</div>')
+      + '</div></div>'
+
     + '<div class="rb-grid">'
-      + '<div class="card"><div class="rb-card-head"><h3>🧭 Arti tiap tab</h3></div>'
+      + '<div class="card"><div class="rb-card-head"><h3>🧭 Tab apa untuk apa</h3></div>'
         + '<table class="rb-table"><thead><tr><th>Tab</th><th>Dipakai untuk</th></tr></thead><tbody>'
-        + '<tr><td>📖 Panduan</td><td>Halaman ini: urutan pemakaian dan arti istilah.</td></tr>'
-        + '<tr><td>🎯 Latihan</td><td>Mengerjakan soal dari bank dengan filter dan timer opsional.</td></tr>'
-        + '<tr><td>📝 Tryout</td><td>Simulasi ujian berwaktu, skor masuk riwayat.</td></tr>'
-        + '<tr><td>💬 Tutor</td><td>Tanya jawab materi dengan AI + mesin lokal cadangan.</td></tr>'
-        + '<tr><td>🎓 Kurikulum</td><td>Materi acuan resmi, peta topik, rencana belajar, dan pelajaran spesial.</td></tr>'
-        + '<tr><td>✨ Buat Soal</td><td>Menambah soal baru sesuai topik dan kurikulum.</td></tr>'
-        + '<tr><td>🗂️ Bank Soal</td><td>Mencari, memfilter, dan menghapus soal.</td></tr>'
+        + '<tr><td>🏠 Beranda</td><td>Progres, target harian, kalender, peringkat.</td></tr>'
+        + '<tr><td>📖 Panduan</td><td>Halaman ini: cara pakai dan arti istilah.</td></tr>'
+        + '<tr><td>🎯 Latihan</td><td>Mengerjakan soal dengan pembahasan langsung.</td></tr>'
+        + '<tr><td>📝 Tryout</td><td>Simulasi ujian berwaktu.</td></tr>'
+        + '<tr><td>💬 Tutor</td><td>Tanya materi; jawaban dari AI dan mesin lokal.</td></tr>'
+        + '<tr><td>✨ Buat Soal</td><td>Menambah soal sesuai kurikulum atau data global.</td></tr>'
+        + '<tr><td>🗂️ Bank Soal</td><td>Cari, filter, ubah, dan hapus soal.</td></tr>'
+        + '<tr><td>🌐 Bahasa</td><td>Kosakata, kuis, mendengar, menulis, tata bahasa Inggris &amp; Jepang.</td></tr>'
+        + '<tr><td>📈 Trading</td><td>News, radar, signal, alchemist, jurnal (edukasi).</td></tr>'
         + '</tbody></table></div>'
       + '<div class="card"><div class="rb-card-head"><h3>📈 Cara progres dihitung</h3></div>'
-        + '<ul class="small" style="line-height:1.7;padding-left:18px;margin:0">'
-        + '<li><b>XP</b> bertambah dari jawaban benar; makin banyak benar, makin cepat naik.</li>'
-        + '<li><b>Streak</b> = jumlah hari berurutan kamu mengerjakan minimal satu soal. Satu hari terlewat, streak mulai dari 1 lagi.</li>'
-        + '<li><b>Akurasi</b> = jawaban benar ÷ total jawaban yang tercatat.</li>'
-        + '<li><b>Peringkat</b> diurutkan dari jumlah jawaban benar per kategori: Sekolah, TKA, Umum. Soal sekolah tetap masuk kategori Sekolah walau dikerjakan dalam mode tryout.</li>'
-        + '<li><b>Kalender</b> menandai hari yang benar-benar kamu pakai belajar, bukan hari saat halaman dibuka.</li>'
+        + '<ul class="small" style="line-height:1.75;padding-left:18px;margin:0">'
+        + '<li><b>XP</b> bertambah dari jawaban benar.</li>'
+        + '<li><b>Streak</b> = hari berurutan dengan minimal satu soal. Satu hari terlewat, streak mulai dari 1 lagi.</li>'
+        + '<li><b>Akurasi</b> = benar ÷ total jawaban tercatat.</li>'
+        + '<li><b>Peringkat</b> memakai jumlah jawaban benar per kategori (Sekolah, TKA/UTBK, Umum).</li>'
+        + '<li><b>Kalender</b> hanya menandai hari kamu benar-benar latihan.</li>'
         + '</ul>'
-        + '<div class="rb-callout ok" style="margin-top:10px"><b>Target realistis:</b> 10–20 soal per hari lebih baik daripada 100 soal sekali lalu berhenti seminggu.</div>'
+        + '<div class="rb-callout ok" style="margin-top:10px"><b>Target realistis:</b> 10–20 soal per hari jauh lebih baik daripada 100 soal sekali lalu berhenti seminggu.</div>'
       + '</div>'
     + '</div>'
 
     + '<div class="card"><div class="rb-card-head"><h3>❓ Pertanyaan yang sering muncul</h3></div>'
-      + '<details class="rb-accordion"><summary>Latihan bilang “tidak ada soal”</summary><div class="rb-acc-body">Bank soal untuk pelajaran itu masih kosong atau filternya terlalu sempit. Buka <b>✨ Buat Soal</b> dan buat 10 soal, atau longgarkan subtopik/tingkat/jenis soal.</div></details>'
-      + '<details class="rb-accordion"><summary>Kenapa soal yang sama muncul lagi?</summary><div class="rb-acc-body">Pastikan <b>Utamakan soal yang belum pernah/jarang dikerjakan</b> tercentang. Bila bank hanya berisi sedikit soal, pengulangan tidak bisa dihindari — tambah soal baru.</div></details>'
-      + '<details class="rb-accordion"><summary>Jawaban AI terasa lambat atau gagal</summary><div class="rb-acc-body">Server AI punya batas waktu dan beberapa penyedia cadangan. Tunggu, lalu coba lagi. Tutor tetap bisa menjawab dari mesin lokal untuk pertanyaan materi umum.</div></details>'
-      + '<details class="rb-accordion"><summary>Peringkat tidak berubah</summary><div class="rb-acc-body">Peringkat diperbarui setelah latihan selesai dan tersinkron ke akun. Pastikan kamu memakai akun Google yang sama dan koneksi stabil; papan memuat ulang otomatis setiap kali dibuka.</div></details>'
-      + '<details class="rb-accordion"><summary>Data hilang setelah ganti perangkat</summary><div class="rb-acc-body">Soal dan riwayat tersimpan di akun (Firestore). Progres latihan lokal juga disimpan per akun di perangkat; tunggu sinkronisasi selesai sebelum menutup halaman.</div></details>'
-    + '</div>'
-
-    + '<div class="card"><div class="rb-card-head"><h3>▶️ Mulai sekarang</h3></div><div class="rb-actions" style="margin-top:0">'
-      + '<button class="btn" onclick="S.tab=\'buat\';home()">1. Buat soal</button>'
-      + '<button class="btn alt" onclick="S.tab=\'latihan\';home()">2. Latihan</button>'
-      + '<button class="btn alt" onclick="S.tab=\'kurikulum\';home()">3. Kurikulum</button>'
-      + '<button class="btn alt" onclick="S.tab=\'tutor\';home()">4. Tanya tutor</button>'
-    + '</div></div>';
-  /* Dulu fungsi ini hanya mengembalikan string, padahal pane() memanggil
-     fungsi tanpa memakai nilai kembaliannya — akibatnya tab Panduan kosong.
-     Sekarang HTML ditulis langsung ke #pane. */
+      + '<details class="rb-accordion"><summary>Latihan bilang “tidak ada soal”</summary><div class="rb-acc-body">Bank soal pelajaran itu masih kosong atau filternya terlalu sempit. Buka <b>Buat Soal</b>, buat 10 soal, atau longgarkan subtopik/tingkat.</div></details>'
+      + '<details class="rb-accordion"><summary>Kenapa kunci jawaban tidak terlihat saat membuat soal?</summary><div class="rb-acc-body">Supaya kamu tidak melihat jawaban sebelum mengerjakan. Kunci dan pembahasan tampil di Latihan/Tryout setelah kamu menjawab.</div></details>'
+      + '<details class="rb-accordion"><summary>Apakah kurikulumnya terbaru?</summary><div class="rb-acc-body">Saat membuat soal, mesin memeriksa acuan resmi untuk tingkat yang dipilih (Kurikulum Merdeka SD–SMA/SMK, TKA, UTBK/SNBT, SNBP) dan data global untuk tingkat universitas. Bila sumber resmi belum terbaca, dipakai acuan internal dan hasilnya ditandai.</div></details>'
+      + '<details class="rb-accordion"><summary>Musik tidak bisa diputar</summary><div class="rb-acc-body">Pemutar memakai YouTube; sebagian video melarang diputar di luar YouTube. Pilih hasil lain. Di jaringan tertentu penyematan bisa diblokir — buka di domain asli.</div></details>'
+      + '<details class="rb-accordion"><summary>Data hilang setelah ganti perangkat</summary><div class="rb-acc-body">Soal dan riwayat tersimpan di akun (Firestore). Progres lokal disimpan per akun di perangkat; tunggu sinkronisasi selesai sebelum menutup halaman.</div></details>'
+    + '</div>';
   const box = document.getElementById('pane');
   if (box) box.innerHTML = html;
   return html;
@@ -826,7 +837,7 @@ function rb26LocalAnswer(mapel, question, reason) {
     out.push('1. Tuliskan apa yang sudah diketahui dan apa yang dicari.');
     out.push('2. Sebutkan rumus/kaidah yang mungkin dipakai.');
     out.push('3. Kerjakan satu langkah, lalu periksa ulang.');
-    out.push('4. Bandingkan dengan pembahasan di tab **Tutor** atau **Kurikulum**.');
+    out.push('4. Bandingkan dengan pembahasan di tab **Tutor**.');
     out.push('');
     out.push('Kamu juga bisa memilih topik cepat: ' + ((RB26_KB[mapel] || RB26_KB['Umum (Trivia Dunia)']).slice(0, 4).map(function (x) { return '**' + x.t + '**'; }).join(', ')) + '.');
   }

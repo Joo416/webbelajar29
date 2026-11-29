@@ -133,6 +133,24 @@ html[data-theme=light] .auth-btn{color:#fff}
 }
 .auth-foot a,.auth-link{color:var(--accent);text-decoration:none;font-weight:700}
 .auth-foot a:hover,.auth-link:hover{text-decoration:underline}
+
+.auth-guide{
+  margin-top:4px;background:var(--card);border:1px solid var(--line);border-radius:18px;
+  padding:clamp(16px,4vw,22px);box-shadow:var(--shadow);text-align:left;
+}
+.auth-guide h2{margin:0 0 4px;font-size:.98rem;font-weight:800;letter-spacing:-.02em}
+.auth-guide p.lead{margin:0 0 12px;font-size:.8rem;color:var(--mut);line-height:1.65}
+.auth-steps{display:grid;gap:8px;margin:0;padding:0;list-style:none;counter-reset:g}
+.auth-step{position:relative;padding:10px 12px 10px 40px;border-radius:12px;background:var(--field);border:1px solid var(--line);font-size:.8rem;line-height:1.6}
+.auth-step::before{counter-increment:g;content:counter(g);position:absolute;left:10px;top:9px;width:21px;height:21px;border-radius:50%;display:grid;place-items:center;background:var(--accent-soft);color:var(--accent);font-size:.72rem;font-weight:800}
+.auth-step b{color:var(--tx)}
+.auth-guide details{margin-top:10px;border-top:1px solid var(--line);padding-top:8px}
+.auth-guide summary{cursor:pointer;font-size:.79rem;font-weight:750;color:var(--tx);list-style:none}
+.auth-guide summary::-webkit-details-marker{display:none}
+.auth-guide summary::before{content:"▸ ";color:var(--accent)}
+.auth-guide details[open] summary::before{content:"▾ "}
+.auth-guide .auth-faq{margin:8px 0 0;font-size:.78rem;line-height:1.7;color:var(--mut)}
+.auth-guide .auth-faq b{color:var(--tx)}
 @media(max-width:420px){
   .auth-card{border-radius:21px;padding:20px 17px}
   .auth-btn{min-height:48px}
@@ -157,6 +175,28 @@ html[data-theme=light] .auth-btn{color:#fff}
     <div class="auth-spin" aria-hidden="true"></div>
     <h1>Memeriksa sesi…</h1>
     <p>Menyiapkan halaman masuk.</p>
+  </section>
+
+
+  <section class="auth-guide" aria-label="Panduan pemakaian">
+    <h2>Cara memakai Ruang Belajar</h2>
+    <p class="lead">Empat langkah ini cukup untuk memulai. Tidak ada yang perlu dihafal.</p>
+    <ol class="auth-steps">
+      <li class="auth-step"><b>Masuk dengan Google.</b> Gunakan akun yang sudah diizinkan admin. Akun baru berstatus menunggu sampai admin menyetujui.</li>
+      <li class="auth-step"><b>Pilih pelajaran di tab Belajar.</b> Ada SD, SMP, SMA, SMK, TKA, UTBK, SNBP, sampai tingkat universitas, plus Psikologi &amp; Sosiologi.</li>
+      <li class="auth-step"><b>Buat soal lalu latihan.</b> Buka <b>Buat Soal</b> untuk menambah soal baru, lalu <b>Latihan</b> atau <b>Tryout</b> untuk mengerjakannya.</li>
+      <li class="auth-step"><b>Baca hasilnya.</b> Setelah selesai, semua soal tampil lagi: benar/salah, kunci, pembahasan, dan tombol minta penjelasan AI.</li>
+    </ol>
+    <details>
+      <summary>Panduan lengkap (tab, musik, progres, privasi)</summary>
+      <div class="auth-faq">
+        <p><b>Beranda</b> menampilkan streak, XP, akurasi, kalender, dan peringkat. <b>Belajar</b> berisi Panduan, Latihan, Tryout, Tutor, Buat Soal, dan Bank Soal. <b>Bahasa</b> untuk Inggris &amp; Jepang. <b>Trading</b> berisi news, radar, signal, alchemist, dan jurnal (edukasi, bukan saran finansial).</p>
+        <p><b>Kunci jawaban</b> disembunyikan saat membuat soal agar tidak terlihat lebih dulu; kunci dan pembahasan muncul saat latihan setelah kamu menjawab.</p>
+        <p><b>Musik:</b> tombol ♪ membuka pemutar yang menutupi tab lain supaya fokus. Tekan — untuk mengecilkan jadi bilah mini, dan 🔁 agar lagu berjalan terus.</p>
+        <p><b>Progres:</b> XP dari jawaban benar, streak dihitung per hari latihan, akurasi = benar ÷ total. Target 10–20 soal sehari lebih efektif daripada 100 soal sekali.</p>
+        <p><b>Privasi:</b> soal dan riwayat tersimpan di akunmu sendiri (Firestore). Progres lokal disimpan per akun di perangkat ini. Tidak ada data yang dibagikan ke pengguna lain kecuali peringkat (jumlah jawaban benar).</p>
+      </div>
+    </details>
   </section>
 
   <p class="auth-foot">Akses dibatasi. Data soal, riwayat, dan catatan tersimpan di akunmu sendiri.<br>Butuh bantuan? <a href="https://www.instagram.com/kyenth29?lqvp=MXI2cmk3NDl4Y3o0Yw==" target="_blank" rel="noopener noreferrer">Hubungi admin via Instagram</a>.</p>

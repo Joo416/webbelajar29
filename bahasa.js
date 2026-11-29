@@ -91,7 +91,7 @@ function lbSayAll(i) {
   } catch (e) { lbToast('Suara tidak tersedia: ' + e.message); }
 }
 function lbAudioBtn(w, lang, cls) {
-  return '<button type="button" class="lb-audio ' + (cls || '') + '" data-w="' + lbEsc(w) + '" data-l="' + lang + '" onclick="event.stopPropagation();lbSayEl(this)" aria-label="Dengarkan" title="Dengarkan"></button>';
+  return '<button type="button" class="lb-audio ' + (cls || '') + '" data-w="' + lbEsc(w) + '" data-l="' + lang + '" onclick="event.stopPropagation();lbSayEl(this)" aria-label="Dengarkan" title="Dengarkan"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5a1 1 0 001 1h3l4 3.4V5.1L8 8.5H5a1 1 0 00-1 1z"/><path d="M16.2 8.2a5.4 5.4 0 010 7.6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>';
 }
 
 /* ---------- kamus verb Inggris ---------- */
@@ -135,16 +135,36 @@ const LB_KANA_MAP = (function () {
 function lbRomaji(s) {
   const t = String(s == null ? '' : s).replace(/[ァ-ヶ]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 0x60); });
   let out = '', i = 0;
+  const kana = function (x) { return /[\u3040-\u30ff]/.test(x || ''); };
   while (i < t.length) {
     const two = t.slice(i, i + 2), one = t[i];
-    if (one === 'ー') { out += out.slice(-1); i++; continue; }
-    if (one === 'っ') {
-      const nx = LB_KANA_MAP[t.slice(i + 1, i + 3)] || LB_KANA_MAP[t[i + 1]] || '';
-      out += nx ? nx[0] : ''; i++; continue;
+    if (one === 'ー') {
+      /* Vokal panjang: ulangi vokal terakhir (コーヒー → koohii). */
+      const last = out.slice(-1);
+      if (/[aiueo]/.test(last)) out += last;
+      i++; continue;
     }
+    if (one === 'っ') {
+      /* Sokuon: hentakan. っち → tch, っつ → tts. */
+      const nx = LB_KANA_MAP[t.slice(i + 1, i + 3)] || LB_KANA_MAP[t[i + 1]] || '';
+      out += /^ch/.test(nx) ? 't' : (/^ts/.test(nx) ? 't' : (nx ? nx[0] : ''));
+      i++; continue;
+    }
+    if (one === 'ん') {
+      /* ん sebelum vokal/y ditulis n' agar tidak terbaca "na/nya" (しんいち → shin'ichi). */
+      const nxt = LB_KANA_MAP[t.slice(i + 1, i + 3)] || LB_KANA_MAP[t[i + 1]] || '';
+      out += /^[aiueoy]/.test(nxt) ? "n'" : 'n';
+      i++; continue;
+    }
+    if (one === 'を') { out += 'o'; i++; continue; }            /* partikel objek */
+    if (one === 'は') {
+      const akhir = i === t.length - 1;
+      const partikel = (t === 'こんにちは' || t === 'こんばんは') || (akhir ? t.length >= 4 : !kana(t[i + 1]));
+      if (partikel) { out += 'wa'; i++; continue; }
+    }
+    if (one === 'へ' && (i === t.length - 1 || !kana(t[i + 1]))) { out += 'e'; i++; continue; }  /* partikel arah */
     if (LB_KANA_MAP[two]) { out += LB_KANA_MAP[two]; i += 2; continue; }
     if (LB_KANA_MAP[one]) { out += LB_KANA_MAP[one]; i++; continue; }
-    if (one === 'ん') { out += 'n'; i++; continue; }
     out += one; i++;
   }
   return out;
@@ -168,21 +188,40 @@ function lbUniqOpts(list, answer) {
   list.forEach(function (x) { const s = String(x == null ? '' : x); if (!s || seen[s]) return; seen[s] = 1; out.push(s); });
   return out.slice(0, 3);
 }
+/* Skor pencocokan: makin tinggi makin yakin. Dipakai agar hasil pencarian
+   tidak "ngawur" seperti dulu (substring di mana saja bisa ikut cocok). */
+function lbMatchScore(fields, q) {
+  let best = 0;
+  (fields || []).forEach(function (f) {
+    const s0 = lbNormQ(f);
+    if (!s0) return;
+    if (s0 === q) best = Math.max(best, 100);
+    else if (q.length >= 5 && s0.indexOf(q) >= 0) best = Math.max(best, 30);
+    /* pencocokan per kata: "pergi" harus cocok dengan arti "pergi, meninggalkan" */
+    s0.split(' ').forEach(function (w) {
+      if (w === q) best = Math.max(best, 95);
+      else if (w.indexOf(q) === 0 && q.length >= 3) best = Math.max(best, 60);
+    });
+  });
+  return best;
+}
 function lbEnLookup(q) {
   const n = lbNormQ(q);
   if (!n) return [];
-  const out = [], seen = {};
-  const push = function (v) { if (v && !seen[v.v1]) { seen[v.v1] = 1; out.push(v); } };
+  const scored = [];
   LB_VERBS.forEach(function (v) {
-    if (lbNormQ(v.v1) === n || lbNormQ(v.v2) === n || lbNormQ(v.v3) === n) push(v);
-  });
-  (LB_ARTI_REV[n] || []).forEach(function (w) { push(LB_VERBS.filter(function (v) { return v.v1 === w; })[0]); });
-  if (out.length < 4) {
-    LB_VERBS.forEach(function (v) {
-      if (out.length >= 8) return;
-      if (lbNormQ(v.v1 + ' ' + v.arti).indexOf(n) >= 0) push(v);
+    let sc = 0;
+    [[v.v1, 100], [v.v2, 96], [v.v3, 96]].forEach(function (p) {
+      const w = lbNormQ(p[0]);
+      if (w === n) sc = Math.max(sc, p[1]);
+      else if (n.length >= 3 && w.indexOf(n) === 0) sc = Math.max(sc, 52);
     });
-  }
+    sc = Math.max(sc, lbMatchScore(String(v.arti || '').split(/[,;\/]/), n));
+    if (sc) scored.push({ v: v, sc: sc + (v.arti ? 2 : 0) });
+  });
+  scored.sort(function (a, b) { return b.sc - a.sc || a.v.v1.localeCompare(b.v.v1); });
+  const out = [], seen = {};
+  scored.forEach(function (x) { if (!seen[x.v.v1]) { seen[x.v.v1] = 1; out.push(x.v); } });
   return out.slice(0, 8);
 }
 /* Pecah kalimat menjadi kata agar pengguna tetap dapat hasil walau frasa
@@ -229,18 +268,38 @@ function lbTrEnHtml(q) {
   }).join('');
 }
 function lbJpLookup(q) {
+  const raw = String(q || '').trim();
   const n = lbNormQ(q);
   if (!n) return [];
-  const out = [];
+  const scored = [];
   LB_JP_VOCAB.forEach(function (v) {
-    if (out.length >= 10) return;
-    if (lbNormQ(v.k).indexOf(n) >= 0 || lbNormQ(v.r).indexOf(n) >= 0 || lbNormQ(v.a).indexOf(n) >= 0) out.push({ t: 'vocab', v: v });
+    let sc = 0;
+    const k = String(v.k || ''), r = lbNormQ(v.r), a = lbNormQ(v.a);
+    if (k === raw) sc = 100;
+    else if (k.indexOf(raw) === 0 && raw.length >= 1) sc = 80;
+    else if (n.length >= 2 && lbNormQ(k).indexOf(n) >= 0) sc = 55;
+    if (r === n) sc = Math.max(sc, 98);
+    else if (n.length >= 2 && r.indexOf(n) === 0) sc = Math.max(sc, 78);
+    if (a === n) sc = Math.max(sc, 95);
+    else if (a.indexOf(n) === 0 && n.length >= 3) sc = Math.max(sc, 62);
+    else if (n.length >= 4 && a.indexOf(n) >= 0) sc = Math.max(sc, 30);
+    if (sc) scored.push({ t: 'vocab', v: v, sc: sc });
   });
   LB_KANJI.forEach(function (x) {
-    if (out.length >= 10) return;
-    if (String(x.k) === q.trim() || lbNormQ(x.arti).indexOf(n) >= 0) out.push({ t: 'kanji', v: x });
+    let sc = 0;
+    if (String(x.k) === raw) sc = 100;
+    else if (String(x.k).indexOf(raw) === 0 && raw) sc = 70;
+    sc = Math.max(sc, lbMatchScore([x.arti], n));
+    if (sc) scored.push({ t: 'kanji', v: x, sc: sc });
   });
-  return out;
+  scored.sort(function (a, b) { return b.sc - a.sc; });
+  const out = [], seen = {};
+  scored.forEach(function (x) {
+    const key = x.t + ':' + x.v.k + '|' + (x.t === 'kanji' ? x.v.arti : x.v.a);
+    if (seen[key]) return;
+    seen[key] = 1; out.push(x);
+  });
+  return out.slice(0, 8);
 }
 function lbTrJpHtml(q) {
   const n = lbNormQ(q);
@@ -249,9 +308,12 @@ function lbTrJpHtml(q) {
   if (!found.length) return '<div class="mut small">Tidak ada di kamus luring. Coba romaji tanpa spasi (ohayou) atau arti lain.</div>' + lbSuggest(q, 'jp') + lbTokRow(q, 'jp');
   return found.map(function (r) {
     if (r.t === 'vocab') {
-      return '<div class="lb-vocab"><div class="lb-vocab-main"><b>' + lbEsc(r.v.k) + '</b><span>' + lbEsc(r.v.r) + ' · ' + lbEsc(lbRomaji(r.v.k)) + '</span><em>' + lbEsc(r.v.a) + '</em></div>' + lbAudioBtn(r.v.k, 'jp') + '</div>';
+      const adaKanji = /[\u4e00-\u9fff]/.test(String(r.v.k));
+      const rom = adaKanji ? '' : ' · ' + lbEsc(lbRomaji(r.v.k));
+      return '<div class="lb-vocab"><div class="lb-vocab-main"><b>' + lbEsc(r.v.k) + '</b><span>' + lbEsc(r.v.r) + rom + '</span><em>' + lbEsc(r.v.a) + '</em></div>' + lbAudioBtn(r.v.k, 'jp') + '</div>';
     }
-    return '<div class="lb-vocab"><div class="lb-vocab-main"><b>' + lbEsc(r.v.k) + '</b><span>' + lbEsc(lbRomaji(r.v.on.split(',')[0])) + ' · ' + lbEsc(lbRomaji(r.v.kun.split(',')[0])) + '</span><em>' + lbEsc(r.v.arti) + '</em></div>' + lbAudioBtn(r.v.k, 'jp') + '</div>';
+    const on = String(r.v.on || '').split(',')[0].trim(), kun = String(r.v.kun || '').split(',')[0].trim();
+    return '<div class="lb-vocab"><div class="lb-vocab-main"><b>' + lbEsc(r.v.k) + '</b><span>on: ' + lbEsc(on) + ' (' + lbEsc(lbRomaji(on)) + ') · kun: ' + lbEsc(kun) + ' (' + lbEsc(lbRomaji(kun)) + ')</span><em>' + lbEsc(r.v.arti) + '</em></div>' + lbAudioBtn(r.v.k, 'jp') + '</div>';
   }).join('');
 }
 /* Dua kartu kamus memakai satu pembangun: hanya judul, placeholder, dan
@@ -296,7 +358,7 @@ function langHome() {
     jp: { flag: '🇯🇵', name: 'Bahasa Jepang', sub: 'Hiragana, katakana, kanji, kosakata, tata bahasa, kuis.' }
   }[lang];
   const nav = lang === 'en'
-    ? [['verbs', '📚 Kamus Verb'], ['trans', '🔁 Terjemahan'], ['flash', '🎴 Flashcard'], ['quiz', '🎯 Latihan'], ['listen', '🎧 Dengar'], ['write', '✍️ Tulis'], ['phrases', '💬 Frasa'], ['ai', '🤖 AI Inggris'], ['stats', '📊 Progres'], ['guide', '📖 Panduan']]
+    ? [['verbs', '📚 Kamus'], ['flash', '🎴 Flashcard'], ['grammar', '🧩 Tata Bahasa'], ['quiz', '🎯 Latihan'], ['listen', '🎧 Dengar'], ['write', '✍️ Tulis'], ['trans', '🔁 Terjemahan'], ['phrases', '💬 Frasa'], ['ai', '🤖 AI'], ['stats', '📊 Progres'], ['guide', '📖 Panduan']]
     : [['kana', 'あ Kana'], ['kanji', '漢 Kanji'], ['vocab', '📗 Kosakata'], ['trans', '🔁 Terjemahan'], ['grammar', '🧩 Tata Bahasa'], ['quiz', '🎯 Latihan'], ['listen', '🎧 Dengar'], ['write', '✍️ Tulis'], ['phrases', '💬 Frasa'], ['ai', '🤖 AI Jepang'], ['stats', '📊 Progres'], ['guide', '📖 Panduan']];
   const app = $('app');
   app.innerHTML =
@@ -316,6 +378,11 @@ function langHome() {
         '<span><b>' + (s.streak || 0) + '</b> hari beruntun</span>' +
         '<span><b>' + mastered + '</b> dikuasai</span>' +
         '<span><b>' + (s.tries ? Math.round(s.ok / s.tries * 100) : 0) + '%</b> akurasi</span>' +
+      '</div>' +
+      '<div class="lb-quick">' +
+        (lang === 'jp'
+          ? '<button type="button" onclick="lbTabClick(\'kana\')">あ Kana</button><button type="button" onclick="lbTabClick(\'vocab\')">📗 Kosakata</button><button type="button" onclick="lbTabClick(\'listen\')">🎧 Dengar</button><button type="button" onclick="lbTabClick(\'write\')">✍️ Tulis</button>'
+          : '<button type="button" onclick="lbTabClick(\'flash\')">🎴 Flashcard</button><button type="button" onclick="lbTabClick(\'grammar\')">🧩 Tata bahasa</button><button type="button" onclick="lbTabClick(\'listen\')">🎧 Dengar</button><button type="button" onclick="lbTabClick(\'write\')">✍️ Tulis</button>') +
       '</div>' +
     '</div>' +
     '<div class="lb-nav" role="tablist">' + nav.map(function (x) {
@@ -339,7 +406,7 @@ function lbRender() {
   const box = $('lbmain'); if (!box) return;
   const lang = LB.lang, tab = lbCurTab();
   const V = {
-    en: { verbs: lbEnVerbs, trans: lbEnTransCard, flash: lbEnFlash, quiz: lbEnQuiz, listen: lbListen, write: lbWrite, phrases: lbPhrases, ai: lbEnAI, stats: lbEnStats, guide: lbGuide },
+    en: { verbs: lbEnVerbs, trans: lbEnTransCard, flash: lbEnFlash, grammar: lbEnGrammar, quiz: lbEnQuiz, listen: lbListen, write: lbWrite, phrases: lbPhrases, ai: lbEnAI, stats: lbEnStats, guide: lbGuide },
     jp: { kana: lbJpKana, kanji: lbJpKanji, vocab: lbJpVocab, trans: lbJpTransCard, grammar: lbJpGrammar, quiz: lbJpQuiz, listen: lbListen, write: lbWrite, phrases: lbPhrases, ai: lbJpAI, stats: lbJpStats, guide: lbGuide }
   }[lang];
   const f = V && V[tab];
@@ -500,7 +567,9 @@ html[data-theme=light] .lb-switch{background:var(--field)}
 .lb-arti-cell>span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .lb-tag{font-style:normal;font-size:.6rem;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--warn);border:1px solid var(--warn-line);background:var(--warn-soft);padding:2px 5px;border-radius:5px}
 .lb-audio{border:1px solid var(--line);background:var(--card2);color:var(--tx);border-radius:10px;width:30px;height:30px;display:grid;place-items:center;font-size:.78rem;cursor:pointer;flex:0 0 auto;transition:.14s}
-.lb-audio:hover{background:var(--field);border-color:var(--line2)}
+.lb-audio:hover{background:var(--field);border-color:var(--line2);color:var(--accent)}
+.lb-audio svg{width:15px;height:15px;display:block;fill:currentColor}
+.lb-audio.lg svg{width:20px;height:20px}
 .lb-audio.lg{width:42px;height:42px;border-radius:13px;font-size:1rem}
 .lb-detail{border-radius:22px;background:linear-gradient(160deg,var(--card2),var(--card) 70%)}
 .lb-detail-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
@@ -1065,6 +1134,83 @@ function lbEnNext() {
   lbRender();
 }
 
+
+/* ---------- TATA BAHASA INGGRIS ---------- */
+const LB_EN_GRAMMAR = [
+  { t: 'Present simple', f: 'S + V1 (+s/es untuk he/she/it)', e: 'Dipakai untuk kebiasaan dan fakta. Kata kerja kembali ke V1; hanya orang ketiga tunggal yang menambah -s/-es.', ex: [['She works in a bank.', 'Dia bekerja di bank.'], ['They do not eat meat.', 'Mereka tidak makan daging.'], ['Do you speak English?', 'Apakah kamu bisa berbahasa Inggris?']] },
+  { t: 'Present continuous', f: 'am/is/are + V-ing', e: 'Aksi yang sedang berlangsung sekarang atau rencana dekat.', ex: [['I am studying now.', 'Saya sedang belajar sekarang.'], ['They are not sleeping.', 'Mereka tidak sedang tidur.']] },
+  { t: 'Past simple', f: 'S + V2', e: 'Kejadian selesai di masa lalu dengan waktu yang jelas. Negatif dan tanya memakai did + V1.', ex: [['I went to Bandung last week.', 'Saya pergi ke Bandung minggu lalu.'], ['She did not come yesterday.', 'Dia tidak datang kemarin.']] },
+  { t: 'Present perfect', f: 'have/has + V3', e: 'Hasil atau pengalaman sampai sekarang; waktunya tidak disebut. Jangan dipakai dengan keterangan waktu lampau yang spesifik (yesterday).', ex: [['I have finished my homework.', 'Saya sudah menyelesaikan PR.'], ['She has lived here for five years.', 'Dia tinggal di sini selama lima tahun.']] },
+  { t: 'Future', f: 'will + V1 / be going to + V1', e: 'Will untuk keputusan spontan dan janji; be going to untuk rencana yang sudah dipikirkan.', ex: [['I will call you tonight.', 'Saya akan meneleponmu nanti malam.'], ['We are going to move next month.', 'Kami akan pindah bulan depan.']] },
+  { t: 'Passive voice', f: 'be + V3 (+ by agent)', e: 'Dipakai saat pelaku tidak penting atau tidak diketahui. Objek kalimat aktif menjadi subjek.', ex: [['The book was written in 1990.', 'Buku itu ditulis pada 1990.'], ['English is spoken here.', 'Bahasa Inggris dipakai di sini.']] },
+  { t: 'Conditional type 1', f: 'If + present simple, will + V1', e: 'Kemungkinan nyata di masa depan. Kedua bagian tidak memakai will di klausa if.', ex: [['If it rains, we will stay home.', 'Kalau hujan, kami akan tinggal di rumah.'], ['If you study, you will pass.', 'Kalau kamu belajar, kamu akan lulus.']] },
+  { t: 'Comparison', f: 'adjective + -er / more + adjective / the most', e: 'Bandingkan dua hal dengan -er/more; bandingkan dengan semuanya memakai the -est/most. Satu suku kata biasanya -er/-est.', ex: [['This book is cheaper than that one.', 'Buku ini lebih murah daripada itu.'], ['She is the tallest in the class.', 'Dia paling tinggi di kelas.']] },
+  { t: 'Articles a / an / the', f: 'a/an = satu, belum tentu; the = sudah jelas', e: 'A/an dipakai untuk benda tunggal yang baru disebut. The untuk benda yang sudah dikenal pembaca atau satu-satunya.', ex: [['I saw a cat. The cat was black.', 'Saya melihat kucing. Kucing itu hitam.'], ['She is an engineer.', 'Dia seorang insinyur.']] },
+  { t: 'Prepositions of time', f: 'in (bulan/tahun), on (hari/tanggal), at (jam)', e: 'Pilih berdasarkan satuan waktu: at 7 o\u2019clock, on Monday, in July.', ex: [['The class starts at eight.', 'Kelas mulai pukul delapan.'], ['We meet on Friday.', 'Kami bertemu hari Jumat.']] }
+];
+const LB_EN_GRAM_Q = [
+  { q: 'She ___ to school every day.', o: ['go', 'goes', 'going', 'went'], a: 1, e: 'Subjek she (orang ketiga tunggal) memakai V1 + -es: goes.' },
+  { q: 'I ___ my homework yesterday.', o: ['finish', 'finished', 'have finished', 'finishing'], a: 1, e: 'Yesterday menandakan past simple, jadi V2: finished.' },
+  { q: 'They ___ TV when I called.', o: ['watch', 'watched', 'were watching', 'have watched'], a: 2, e: 'Aksi sedang berlangsung saat aksi lain terjadi: past continuous were watching.' },
+  { q: 'He ___ in Jakarta since 2019.', o: ['lives', 'lived', 'has lived', 'is living'], a: 2, e: 'Since + titik waktu memakai present perfect: has lived.' },
+  { q: 'If it ___ tomorrow, we will cancel the trip.', o: ['rains', 'will rain', 'rained', 'is raining'], a: 0, e: 'Conditional type 1: klausa if memakai present simple, bukan will.' },
+  { q: 'This bag is ___ than that one.', o: ['cheap', 'cheaper', 'cheapest', 'more cheap'], a: 1, e: 'Perbandingan dua benda dengan adjective satu suku kata: cheaper.' },
+  { q: 'The letter ___ by my brother last night.', o: ['wrote', 'was written', 'is writing', 'has wrote'], a: 1, e: 'Passive past: was + V3 (written).' },
+  { q: 'She is ___ engineer.', o: ['a', 'an', 'the', '-'], a: 1, e: 'Engineer dimulai dengan bunyi vokal, jadi memakai an.' },
+  { q: 'We have a meeting ___ Monday.', o: ['in', 'on', 'at', 'by'], a: 1, e: 'Hari memakai on: on Monday.' },
+  { q: 'I ___ him since we were children.', o: ['know', 'knew', 'have known', 'am knowing'], a: 2, e: 'Since + masa lalu sampai sekarang memakai present perfect: have known.' },
+  { q: '___ you like coffee?', o: ['Are', 'Do', 'Does', 'Is'], a: 1, e: 'Pertanyaan present simple dengan subjek you memakai Do.' },
+  { q: 'He does not ___ meat.', o: ['eats', 'eat', 'ate', 'eating'], a: 1, e: 'Setelah does not, kata kerja kembali ke V1: eat.' },
+  { q: 'The train ___ at 7 a.m. tomorrow.', o: ['leave', 'leaves', 'leaving', 'left'], a: 1, e: 'Jadwal tetap memakai present simple: leaves.' },
+  { q: 'My sister is good ___ drawing.', o: ['in', 'at', 'on', 'for'], a: 1, e: 'Ungkapan tetap: good at + V-ing.' }
+];
+function lbEnGrammar() {
+  const G = LB.gq;
+  const head = '<div class="card lb-panel"><div class="lb-panel-head"><div><div class="lb-eyebrow">Tata bahasa</div><h3>Pola wajib bahasa Inggris</h3></div><span class="lb-count">' + LB_EN_GRAMMAR.length + ' pola</span></div>' +
+    '<div class="mut small">Baca pola, lihat contoh, lalu uji dengan latihan pilihan ganda. Mulai dari present simple dan past simple bila kamu baru mulai.</div></div>';
+  const lessons = '<div class="card lb-panel"><div class="lb-grammar">' + LB_EN_GRAMMAR.map(function (g) {
+    return '<details class="lb-gram"><summary><b>' + lbEsc(g.t) + '</b><code>' + lbEsc(g.f) + '</code></summary><p>' + lbEsc(g.e) + '</p>' +
+      g.ex.map(function (e) { return '<div class="lb-gex"><div class="lb-gex-jp">' + lbEsc(e[0]) + '</div><div class="lb-gex-id">' + lbEsc(e[1]) + '</div></div>'; }).join('') + '</details>';
+  }).join('') + '</div></div>';
+  const quiz = '<div class="card lb-panel"><div class="lb-panel-head"><div><div class="lb-eyebrow">Latihan</div><h3>Uji tata bahasa</h3></div><span class="lb-count">' + (G ? 'benar ' + G.score + '/' + G.n : '10 soal') + '</span></div>' +
+    (G ? lbGqBox() : '<div class="mut small" style="margin-bottom:8px">Sepuluh soal pilihan ganda dengan pembahasan singkat di setiap jawaban.</div><button class="btn full" onclick="lbGramStart()">▶ Mulai latihan tata bahasa</button>') + '</div>';
+  return head + quiz + lessons;
+}
+function lbGramStart() {
+  const list = lbShuffle(LB_EN_GRAM_Q).slice(0, 10);
+  LB.gq = { list: list, i: 0, score: 0, n: 1, pick: -1, done: false };
+  lbRender();
+}
+function lbGqBox() {
+  const G = LB.gq;
+  if (G.i >= G.list.length) {
+    const p = Math.round(G.score / G.list.length * 100);
+    return '<div class="lb-feedback ok"><b>Selesai — ' + G.score + '/' + G.list.length + ' benar (' + p + '%)</b><div class="small" style="margin-top:4px">' + (p >= 80 ? 'Bagus. Lanjut ke pola berikutnya.' : 'Ulangi pola yang salah, lalu coba lagi.') + '</div></div><button class="btn full" style="margin-top:8px" onclick="lbGramStart()">Sesi baru</button>';
+  }
+  const q = G.list[G.i];
+  return '<div class="lb-quiz-prompt" style="font-size:.95rem">' + lbEsc(q.q) + '</div>' +
+    '<div class="lb-gq-opts">' + q.o.map(function (o, k) {
+      let cls = 'lb-opt';
+      if (G.done) { if (k === q.a) cls += ' ok'; else if (k === G.pick) cls += ' no'; }
+      return '<button type="button" class="' + cls + '" ' + (G.done ? 'disabled' : '') + ' onclick="lbGramPick(' + k + ')">' + lbEsc(o) + '</button>';
+    }).join('') + '</div>' +
+    (G.done ? '<div class="lb-feedback ' + (G.pick === q.a ? 'ok' : 'no') + '"><b>' + (G.pick === q.a ? '✅ Benar' : '❌ Belum tepat') + '</b><div class="small" style="margin-top:4px">' + lbEsc(q.e) + '</div></div><button class="btn full" style="margin-top:8px" onclick="lbGramNext()">Soal berikutnya ▶</button>' : '');
+}
+function lbGramPick(k) {
+  const G = LB.gq; if (!G || G.done) return;
+  G.pick = k; G.done = true;
+  const ok = k === G.list[G.i].a;
+  if (ok) G.score++;
+  G.n = G.n;
+  lbAward('en', ok ? 8 : 2, ok);
+  lbRender();
+}
+function lbGramNext() {
+  const G = LB.gq; if (!G) return;
+  G.i++; G.pick = -1; G.done = false; G.n = G.i + 1;
+  lbRender();
+}
+
 /* ---------- AI KHUSUS BAHASA ---------- */
 const LB_SYS = {
   en: 'Kamu "English Coach", tutor bahasa Inggris khusus untuk pelajar Indonesia di aplikasi Ruang Belajar. Fokus HANYA pada bahasa Inggris: kosakata, verb 1-2-3, tata bahasa, pelafalan (IPA), ejaan, menulis, membaca, listening, dan persiapan TOEFL/IELTS dasar. Gaya: jawab inti langsung di awal, lalu penjelasan singkat berpoin, lalu 2-3 contoh kalimat dengan terjemahan Indonesia. Sebutkan IPA dalam / / untuk kata sulit. Jika pengguna salah, koreksi dengan sopan dan tunjukkan bentuk yang benar. Gunakan bahasa Indonesia sebagai bahasa penjelas. Jangan membahas topik di luar bahasa Inggris; arahkan kembali dengan singkat. Jangan mengarang aturan; bila ragu, katakan ragu. Format rapi, tanpa tabel lebar. ATURAN TERJEMAHAN: terjemahkan makna utuh, bukan kata per kata; pertahankan kiasan dan konteks; beri terjemahan paling wajar lebih dulu, lalu satu alternatif bila artinya bisa berbeda. Untuk kata bermakna ganda sebutkan kedua arti (mis. "bank" = bank/tepi sungai). Jangan menambah kata yang tidak ada di teks sumber. Bila kalimat sumber ambigu, tanyakan maksudnya daripada menebak.',
@@ -1178,6 +1324,10 @@ function lbEnFind(w) {
 function lbReset(lang) {
   if (!confirm('Reset semua progres dan penguasaan ' + (lang === 'jp' ? 'Jepang' : 'Inggris') + '?')) return;
   try { localStorage.removeItem('lb_stats_' + lang); localStorage.removeItem('lb_mastery_' + lang); } catch (e) { }
+  /* Sesi latihan lama ikut dibersihkan supaya skor tidak "nyangkut" setelah reset. */
+  if (lang === 'en') { LB.q = null; LB.fc = null; } else { LB.jq = null; LB.gr = null; LB.build = null; LB.vf = null; }
+  if (LB.listen && LB.listen.lang === lang) LB.listen = null;
+  if (LB.write && LB.write.lang === lang) LB.write = null;
   lbToast('Progres direset'); lbRender();
 }
 
@@ -1296,8 +1446,59 @@ function lbVocabRate(ok) {
 function lbVocabFlashStop() { LB.vf = null; lbRender(); }
 
 /* ---------- TATA BAHASA JEPANG ---------- */
+
+/* ---------- LATIHAN PARTIKEL JEPANG ---------- */
+const LB_JP_PART = ['は', 'が', 'を', 'に', 'で', 'も', 'の', 'と', 'へ', 'から', 'まで'];
+function lbGrPool() {
+  const out = [];
+  LB_JP_GRAMMAR.forEach(function (g) {
+    (g.ex || []).forEach(function (e) {
+      const jp = String(e[0] || '');
+      const found = LB_JP_PART.filter(function (p) { return jp.indexOf(p) >= 0; });
+      if (found.length) out.push({ jp: jp, r: e[1] || '', id: e[2] || '', parts: found });
+    });
+  });
+  return out;
+}
+function lbGrStart() {
+  const pool = lbGrPool();
+  if (pool.length < 4) { lbToast('Contoh kalimat belum cukup.'); return; }
+  const base = pool[Math.floor(Math.random() * pool.length)];
+  const part = base.parts[Math.floor(Math.random() * base.parts.length)];
+  const at = base.jp.indexOf(part);
+  const blank = base.jp.slice(0, at) + '＿＿' + base.jp.slice(at + part.length);
+  const others = lbShuffle(LB_JP_PART.filter(function (p) { return p !== part; })).slice(0, 3);
+  const opts = lbShuffle([part].concat(others));
+  LB.gr = { jp: base.jp, r: base.r, id: base.id, part: part, blank: blank, opts: opts, pick: -1, done: false, score: (LB.gr ? LB.gr.score : 0) || 0, n: ((LB.gr ? LB.gr.n : 0) || 0) + 1 };
+  lbRender();
+}
+function lbGrPick(k) {
+  const G = LB.gr; if (!G || G.done) return;
+  G.pick = k; G.done = true;
+  const ok = G.opts[k] === G.part;
+  if (ok) G.score = (G.score || 0) + 1;
+  lbAward('jp', ok ? 8 : 2, ok);
+  lbMarkMastery('jp', 'partikel:' + G.part, ok);
+  lbRender();
+}
+function lbGrCard() {
+  const G = LB.gr;
+  return '<div class="card lb-panel"><div class="lb-panel-head"><div><div class="lb-eyebrow">Latihan tata bahasa</div><h3>Pilih partikel yang tepat</h3></div><span class="lb-count">' + (G ? 'benar ' + G.score + '/' + G.n : 'siap') + '</span></div>' +
+    (G
+      ? '<div class="lb-jp-prompt" style="font-size:1.4rem">' + lbEsc(G.blank) + '</div>' +
+        '<div class="mut small" style="margin-bottom:8px">Lengkapi kalimat dengan partikel yang benar.</div>' +
+        '<div class="lb-gq-opts">' + G.opts.map(function (o, k) {
+          let cls = 'lb-opt';
+          if (G.done) { if (o === G.part) cls += ' ok'; else if (k === G.pick) cls += ' no'; }
+          return '<button type="button" class="' + cls + '" style="font-size:1.1rem" ' + (G.done ? 'disabled' : '') + ' onclick="lbGrPick(' + k + ')">' + lbEsc(o) + '</button>';
+        }).join('') + '</div>' +
+        (G.done ? '<div class="lb-feedback ' + (G.opts[G.pick] === G.part ? 'ok' : 'no') + '"><b>' + (G.opts[G.pick] === G.part ? '✅ Benar' : '❌ Belum tepat') + '</b><div class="small" style="margin-top:4px">' + lbEsc(G.jp) + ' · ' + lbEsc(G.r) + '<br>' + lbEsc(G.id) + '</div></div><button class="btn full" style="margin-top:8px" onclick="lbGrStart()">Soal berikutnya ▶</button>' : '')
+      : '<div class="mut small" style="margin-bottom:8px">Partikel menentukan peran kata: は topik, が subjek, を objek, に tujuan/waktu, で tempat alat.</div><button class="btn full" onclick="lbGrStart()">▶ Mulai latihan partikel</button>') +
+    '</div>';
+}
+
 function lbJpGrammar() {
-  return '<div class="card lb-panel">' +
+  return lbGrCard() + '<div class="card lb-panel">' +
     '<div class="lb-panel-head"><div><div class="lb-eyebrow">Pola kalimat</div><h3>' + LB_JP_GRAMMAR.length + ' pola wajib</h3></div><span class="lb-count">N5–N4</span></div>' +
     '<div class="mut small" style="margin-bottom:6px">Urutan kalimat Jepang: SOV (subjek–objek–kata kerja). Partikel menandai peran tiap kata.</div>' +
     '<div class="lb-grammar">' + LB_JP_GRAMMAR.map(function (g, i) {
@@ -1378,6 +1579,7 @@ document.head.insertAdjacentHTML('beforeend', '<style>' +
   '.lb-guide-step i{flex:0 0 28px;height:28px;border-radius:9px;display:grid;place-items:center;background:var(--accent-soft);color:var(--accent);font-style:normal;font-weight:800;font-size:.78rem}' +
   '.lb-guide-step b{display:block;font-size:.88rem}' +
   '.lb-guide-step div div{font-size:.78rem;color:var(--mut);line-height:1.55;margin-top:2px}' +
+    '\n/* ---------- Ruang Bahasa: penyempurnaan tampilan ---------- */\n.lb-quick{display:flex;gap:6px;flex-wrap:wrap;margin-top:12px;position:relative;z-index:1}\n.lb-quick button{\n  flex:1 1 auto;min-height:40px;padding:8px 12px;border-radius:11px;cursor:pointer;\n  background:rgba(255,255,255,.06);border:1px solid var(--line);color:var(--tx);\n  font:inherit;font-size:.76rem;font-weight:750;letter-spacing:-.006em;white-space:nowrap\n}\n.lb-quick button:hover{border-color:var(--line2);background:rgba(255,255,255,.1)}\n.lb-nav{gap:6px;padding-bottom:4px;flex-wrap:wrap}\n.lb-nav button{white-space:nowrap}\n.lb-nav button{font-weight:700;min-height:36px}\n.lb-gq-opts{display:grid;gap:7px;margin-top:10px}\n.lb-gram code{font-size:.72rem;color:var(--accent);background:var(--accent-soft);border:1px solid var(--line);border-radius:8px;padding:2px 7px;margin-left:6px;white-space:normal}\n.lb-gram p{margin:8px 0 4px;font-size:.82rem;line-height:1.7;color:var(--mut)}\n.lb-gex{margin-top:6px;padding:8px 10px;border-radius:10px;background:var(--field);border:1px solid var(--line)}\n.lb-gex-jp{font-weight:650}\n.lb-gex-id{font-size:.8rem;color:var(--mut);margin-top:2px}\n.lb-panel+.lb-panel{margin-top:12px}\n.lb-jp-prompt{letter-spacing:.02em;line-height:1.5;margin-bottom:6px}\n@media(max-width:520px){\n  .lb-quick button{flex:1 1 44%;font-size:.72rem}\n  .lb-nav button{font-size:.72rem;padding:7px 10px}\n}\n' +
   '</style>');
 
 const LB_PHRASES = {
@@ -1504,11 +1706,12 @@ function lbWriteStart() {
   if (!pool.length) { lbToast('Data belum cukup untuk latihan tulis.'); return; }
   const item = pool[Math.floor(Math.random() * pool.length)];
   const prev = LB.write && LB.write.lang === lang ? LB.write : null;
-  LB.write = { lang: lang, item: item, value: '', checked: false, ok: false, n: prev ? prev.n + 1 : 1, score: prev ? prev.score : 0 };
+  LB.write = { lang: lang, item: item, value: '', checked: false, ok: false, hint: false, n: prev ? prev.n + 1 : 1, score: prev ? prev.score : 0 };
   lbRender();
   setTimeout(function () { const i = $('lbw-in'); if (i) i.focus(); }, 60);
 }
 function lbWriteInput(v) { if (LB.write) LB.write.value = v; }
+function lbWriteHint() { if (LB.write) { LB.write.hint = !LB.write.hint; lbRender(); } }
 function lbWriteCheck() {
   const W = LB.write; if (!W || W.checked) return;
   const inp = $('lbw-in'); const raw = String(inp ? inp.value : W.value || '').trim();
@@ -1527,6 +1730,7 @@ function lbWrite() {
     '<div class="mut small">Inggris: tulis V1. Jepang: tulis kana/kanji atau romaji. Ejaan dinilai tanpa membedakan huruf besar, spasi, dan tanda baca.</div>';
   if (!W) return head + '<div class="lb-empty"><div class="lb-empty-ico">✍️</div><b>Mulai latihan menulis</b><div class="mut small">Ingat bentuk asing dari arti yang ditampilkan.</div></div><button class="btn full" onclick="lbWriteStart()">▶ Mulai</button></div>';
   return head + '<div class="exp" style="margin-top:10px;color:var(--tx)"><div class="small mut">Tulis dalam ' + (lang === 'jp' ? 'bahasa Jepang' : 'bahasa Inggris') + ':</div><div style="font-size:1.12rem;font-weight:700;margin-top:3px">' + lbEsc(W.item.prompt) + '</div></div>' +
+    '<div class="small mut" style="margin:8px 0 0">Petunjuk: <b>' + lbEsc(String(W.item.answer).slice(0, 1)) + '…</b> · ' + String(W.item.answer).replace(/\s/g, '').length + ' huruf. <button type="button" class="x" onclick="lbWriteHint()">' + (W.hint ? 'sembunyikan' : 'lihat petunjuk lengkap') + '</button>' + (W.hint ? ' <b>' + lbEsc(String(W.item.answer).slice(0, Math.ceil(String(W.item.answer).length / 3))) + '…</b>' : '') + '</div>' +
     '<div class="lb-write"><input id="lbw-in" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="' + (lang === 'jp' ? 'kana / romaji' : 'kata Inggris') + '" value="' + lbEsc(W.value) + '" oninput="lbWriteInput(this.value)" onkeydown="if(event.key===\'Enter\')lbWriteCheck()" ' + (W.checked ? 'disabled' : '') + '><button class="btn" type="button" onclick="lbWriteCheck()" ' + (W.checked ? 'disabled' : '') + '>Periksa</button></div>' +
     (W.checked ? '<div class="lb-feedback ' + (W.ok ? 'ok' : 'no') + '" style="margin-top:10px"><b>' + (W.ok ? '✅ Tepat' : '❌ Belum tepat') + '</b><div class="small" style="margin-top:4px">Jawaban: <b>' + lbEsc(W.item.answer) + '</b>' + (W.item.extra ? ' · ' + lbEsc(W.item.extra) : '') + '</div></div><button class="btn full" style="margin-top:8px" onclick="lbWriteStart()">Soal berikutnya ▶</button>' : '') +
     '</div>';
