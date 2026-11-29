@@ -145,8 +145,10 @@ html[data-theme=light] .theme-btn{background:#ffffff}
 <!-- ✏️ [TEKS BISA DIUBAH] Kalimat kecil di bawah judul -->
       <div class="sub">Pelajaran · Bahasa · Trading</div>
     </div>
-    <button id="rbMenuBtn" class="rb-topmenu" type="button" onclick="rbDrawer(true)" aria-label="Buka menu tampilan dan akun" aria-expanded="false" hidden>Menu</button>
-    <button id="rbMusicBtn" class="rb-topmenu rb-music-top" type="button" onclick="rbMusicOpen()" aria-label="Buka pemutar musik YouTube">🎵 Musik</button>
+    <div class="rb-topact">
+      <button id="rbMenuBtn" class="rb-topmenu" type="button" onclick="rbDrawer(true)" aria-label="Buka menu tampilan dan akun" aria-expanded="false" hidden>Menu</button>
+      <button id="rbMusicBtn" class="rb-topmenu rb-music-top" type="button" onclick="rbMusicOpen()" aria-label="Buka pemutar musik YouTube">🎵 Musik</button>
+    </div>
   </div>
   <div id="warn"></div>
   <div id="userbar"></div>
@@ -177,6 +179,38 @@ const MAPEL={
 /* Pelajaran spesial: hanya admin dan pengguna yang diizinkan admin.
    Akses disimpan di dokumen pengguna (field `pelajaran`), bukan di kode. */
 const SPECIAL_MAPEL=['Psikologi','Sosiologi'];
+/* Materi mendalam untuk pelajaran spesial. Dipakai tampilan Buat Soal dan
+   dimasukkan ke prompt AI, supaya soal tidak memakai kerangka kurikulum sekolah. */
+const SPECIAL_DEEP={
+  Psikologi:[
+    {t:'Sejarah & aliran psikologi',d:'strukturalisme Wundt/Titchener, fungsionalisme James, psikoanalisis Freud, behaviorisme Watson/Skinner, humanistik Maslow/Rogers, revolusi kognitif.'},
+    {t:'Metode penelitian psikologi',d:'eksperimen lab dan lapangan, korelasional, longitudinal, studi kasus; variabel bebas/terikat, validitas dan reliabilitas, etika (informed consent, debriefing).'},
+    {t:'Persepsi, atensi, dan memori',d:'ambang absolut dan diferensial, prinsip Gestalt, atensi selektif dan terbagi, model memori Atkinson-Shiffrin, working memory Baddeley, encoding–storage–retrieval, lupa dan interferensi.'},
+    {t:'Belajar & pengondisian',d:'pengondisian klasik Pavlov, operan Skinner (reinforcement, punishment, shaping), belajar observasional Bandura, generalisasi, extinction, jadwal penguatan.'},
+    {t:'Motivasi & emosi',d:'hierarki Maslow, motivasi intrinsik dan ekstrinsik, self-determination (otonomi, kompetensi, keterhubungan), teori emosi James-Lange, Cannon-Bard, Schachter-Singer, appraisal.'},
+    {t:'Perkembangan sepanjang hayat',d:'tahap Piaget, Vygotsky (ZPD, scaffolding), delapan tahap Erikson, penalaran moral Kohlberg, pola kelekatan Ainsworth, perkembangan rentang hidup.'},
+    {t:'Kepribadian & asesmen',d:'Big Five (OCEAN), id–ego–superego dan mekanisme pertahanan, pendekatan humanistik, tes objektif vs proyektif, norma, reliabilitas, validitas.'},
+    {t:'Psikologi sosial',d:'konformitas Asch, kepatuhan Milgram, bystander effect Latané-Darley, atribusi dan fundamental attribution error, kognisi sosial, sikap dan perubahan sikap.'},
+    {t:'Kesehatan mental & stres',d:'stresor dan appraisal Lazarus, coping problem-focused dan emotion-focused, ciri umum gangguan anxietas dan depresi, stigma, kapan mencari bantuan profesional.'},
+    {t:'Psikologi industri & organisasi',d:'rekrutmen dan seleksi, motivasi kerja Herzberg, kepemimpinan, budaya organisasi, burnout Maslach, ergonomi, work-life balance.'},
+    {t:'Neurosains dasar',d:'neuron dan sinaps, neurotransmitter (dopamin, serotonin), sistem limbik, plastisitas otak, tidur dan mimpi, hubungan tidur dengan konsolidasi memori.'},
+    {t:'Psikologi kognitif & keputusan',d:'heuristik dan bias (availability, confirmation), framing, pemrosesan ganda, pemecahan masalah, kreativitas, metakognisi.'}
+  ],
+  Sosiologi:[
+    {t:'Sosiologi klasik',d:'Comte, Durkheim (fakta sosial, anomie, solidaritas mekanik/organik), Weber (tindakan sosial, rasionalisasi, birokrasi), Marx (kelas, alienasi, konflik).'},
+    {t:'Teori sosiologi modern',d:'fungsionalisme Parsons dan Merton (fungsi manifes/laten, disfungsi), teori konflik, interaksionisme simbolik Mead, dramaturgi Goffman, teori feminis.'},
+    {t:'Interaksi sosial sehari-hari',d:'simbol dan makna, definisi situasi, etnometodologi, presentasi diri, kesopanan, dan rutinitas interaksi.'},
+    {t:'Budaya, nilai, dan norma',d:'budaya material dan nonmaterial, etnosentrisme, relativisme budaya, subkultur, sosialisasi dan internalisasi nilai.'},
+    {t:'Struktur & stratifikasi sosial',d:'kelas, status, kekuasaan, mobilitas sosial vertikal/horizontal, ketimpangan, kemiskinan struktural.'},
+    {t:'Institusi sosial',d:'keluarga, pendidikan dan hidden curriculum, agama, ekonomi, politik; fungsi dan perubahan institusi.'},
+    {t:'Deviasi & kontrol sosial',d:'teori anomie Merton, labeling, differential association, sanksi formal dan informal, restorative justice.'},
+    {t:'Perubahan sosial & globalisasi',d:'modernisasi, industrialisasi, globalisasi budaya, glokalisasi, gerakan sosial, revolusi digital.'},
+    {t:'Sosiologi perkotaan & komunitas',d:'urbanisasi, gentrifikasi, ruang publik, migrasi, komunitas virtual dan jejaring sosial.'},
+    {t:'Gender & ketimpangan',d:'konstruksi sosial gender, patriarki, glass ceiling, kerja domestik tak berbayar, gelombang gerakan feminis.'},
+    {t:'Sosiologi kesehatan & pendidikan',d:'determinan sosial kesehatan, akses layanan, stigma, ketimpangan pendidikan, digital divide.'},
+    {t:'Metode penelitian sosial',d:'kualitatif (wawancara, observasi, etnografi), kuantitatif (survei, korelasi), sampling, etika penelitian, batas generalisasi.'}
+  ]
+};
 const SAMPLE=[
   {kategori:'sekolah',mapel:'Matematika',q:'Hasil dari 3/4 + 1/8 adalah ...',o:['7/8','4/12','1','5/8'],a:0,e:'3/4 = 6/8, jadi 6/8 + 1/8 = 7/8.'},
   {kategori:'sekolah',mapel:'Bahasa Indonesia',q:'Kata baku yang tepat adalah ...',o:['Apotik','Apotek','Aphotek','Apotex'],a:1,e:'Menurut KBBI bentuk bakunya apotek.'},
@@ -1309,8 +1343,9 @@ async function genBase(){
   const lang=isEng()?'Semua teks soal, opsi, kunci, dan teks bacaan HARUS dalam Bahasa Inggris penuh (full English, tanpa campuran Indonesia), tata bahasa sempurna. KHUSUS pembahasan ("e"): tulis dalam English lalu tambahkan baris baru yang diawali " Terjemahan:" berisi terjemahan Bahasa Indonesia dari pembahasan itu.':S.mapel==='Bahasa Indonesia'?'Gunakan Bahasa Indonesia baku sesuai PUEBI/KBBI.':'Gunakan Bahasa Indonesia.';
   const guide=levelGuide(lv);
   const khusus=SPECIAL_MAPEL.indexOf(S.mapel)>=0;
+  const deep=khusus?(SPECIAL_DEEP[S.mapel]||[]):[];
   const kurInfo=khusus
-    ? 'PELAJARAN SPESIAL: pakai kerangka ilmu '+S.mapel+' yang berlaku umum (bukan kurikulum sekolah Indonesia), fokus pada kehidupan sehari-hari, perilaku manusia, dan penerapan praktis; jangan memakai istilah kurikulum/jenjang/fase.'
+    ? 'PELAJARAN SPESIAL: pakai kerangka ilmu '+S.mapel+' yang berlaku umum (bukan kurikulum sekolah Indonesia), fokus pada kehidupan sehari-hari, perilaku manusia, dan penerapan praktis; jangan memakai istilah kurikulum/jenjang/fase. MATERI SPESIAL MENDALAM (pakai bidang berbeda tiap soal dan istilah yang tepat): '+deep.map(x=>x.t+' — '+x.d).join(' | ')+'. Uji pemahaman konsep dan penerapan kasus, bukan sekadar hafalan nama.'
     : /^Universitas/.test(lv)
       ? 'TINGKAT UNIVERSITAS: susun soal mengikuti silabus resmi program studi terkait (KPT/OBE Indonesia dan silabus universitas global terkemuka); gunakan studi kasus dan konsep tingkat S1; fakta harus dari sumber akademik/lembaga resmi.'
       : /^SNBP/.test(lv)
@@ -1922,9 +1957,20 @@ function gmodeSet20(m){
   const w=$('glw');if(w)w.style.display=m==='kur'?'':'none';
   const k=$('kurbox');if(k)k.style.display=m==='kur'?'':'none';
   setTxt('gmhint',m==='kur'?'Soal mengikuti kurikulum Indonesia terbaru untuk tingkat yang dipilih (dicek ke situs resmi).':`Soal pengetahuan umum tentang ${S.mapel} dari sumber global tepercaya (PBB, Bank Dunia, WHO, NASA, ensiklopedia), tidak terikat jenjang kurikulum.`);
+  if(SPECIAL_MAPEL.indexOf(S.mapel)>=0)setTxt('gmhint','Soal memakai kerangka ilmu '+S.mapel+' yang berlaku umum (bukan kurikulum sekolah) dan digali dari '+((SPECIAL_DEEP[S.mapel]||[]).length)+' bidang materi, tanpa istilah jenjang atau fase.');
   if(m==='kur')kurPreview20();
 }
 // ✏️ [TEKS BISA DIUBAH] ✨ TKA & Sekolah → Buat soal & kurikulum — fungsi pBuat(): tulisan yang tampil di web ada di dalam fungsi ini (di antara tanda > < atau di dalam tanda kutip).
+function specialDeepHtml(mapel){
+  const rows=SPECIAL_DEEP[mapel]||[];
+  if(!rows.length)return'';
+  return '<div class="rb-callout ok" style="margin:0 0 8px"><b>'+esc(mapel)+'</b>: soal memakai ilmu '+esc(mapel)+' murni dan konteks kehidupan sehari-hari, bukan kurikulum sekolah. Kunci jawaban disembunyikan saat pembuatan.</div>'
+    +'<details style="margin:0 0 10px;border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--field)" open>'
+    +'<summary style="cursor:pointer;font-weight:700">📚 Materi spesial mendalam · '+rows.length+' bidang</summary>'
+    +'<div class="small mut" style="margin-top:8px;display:grid;gap:7px">'
+    +rows.map(x=>'<div><b style="color:var(--tx)">'+esc(x.t)+'</b> — '+esc(x.d)+'</div>').join('')
+    +'</div><div class="small mut" style="margin-top:8px">Setiap soal menguji bidang berbeda; kedalaman mengikuti tingkat yang dipilih.</div></details>';
+}
 function pBuat(){
   if(isUmum()){$('pane').innerHTML='<div class="card mut">Soal mapel <b>Umum (Trivia Dunia)</b> dibuat otomatis setiap kali Latihan dari data global tervalidasi (data negara PBB/Bank Dunia dan kutipan ensiklopedia), jadi tidak perlu dibuat manual. Pilih pelajaran lain untuk membuat soal dengan pilihan Kurikulum atau Umum.</div>';return}
   const L=isLang(),lvs=lvOptions().filter(l=>l!=='Umum'),cur=S.glv&&lvs.includes(S.glv)?S.glv:(SMK_FIELD[S.mapel]?lvs[0]:lvs[3]);
@@ -1932,7 +1978,7 @@ function pBuat(){
   let m0='kur';try{m0=localStorage.getItem('gmode20')==='umum'?'umum':'kur'}catch(e){}
   if(spesial)m0='umum';
   $('pane').innerHTML=`<div class="card"><h3>✍️ Buat soal ${esc(S.mapel)} dengan AI</h3><div id="gcount" class="mut small" style="margin-bottom:8px">Memuat...</div>
-    <div class="stabs" id="gmodes"><button class="${m0==='kur'?'on':''}" data-m="kur" onclick="gmodeSet20('kur')"> Kurikulum Indonesia</button><button class="${m0==='umum'?'on':''}" data-m="umum" onclick="gmodeSet20('umum')">🌐 Umum (data global)</button></div><input type="hidden" id="gmode" value="${m0}"><div id="gmhint" class="mut small" style="margin:6px 0 4px"></div>${spesial?`<div class="rb-callout ok" style="margin:0 0 8px"><b>${esc(S.mapel)}</b>: soal memakai ilmu ${esc(S.mapel)} murni dan konteks kehidupan sehari-hari, bukan kurikulum sekolah. Kunci jawaban disembunyikan saat pembuatan.</div>`:""}
+    ${spesial?specialDeepHtml(S.mapel):`<div class="stabs" id="gmodes"><button class="${m0==='kur'?'on':''}" data-m="kur" onclick="gmodeSet20('kur')">📘 Kurikulum Indonesia</button><button class="${m0==='umum'?'on':''}" data-m="umum" onclick="gmodeSet20('umum')">🌐 Umum (data global)</button></div>`}<input type="hidden" id="gmode" value="${m0}"><div id="gmhint" class="mut small" style="margin:6px 0 4px"></div>
     <label>Topik / materi spesifik</label><div class="row"><input id="gt" placeholder="${isEng()?'e.g. past tense, climate change':'contoh: pecahan, kalimat efektif, hukum Newton'}"><button class="btn alt" style="flex:0 0 auto" onclick="randTopic()">🎲 Acak</button></div><div id="gchips" style="margin-top:4px">${chipsHtml()}</div>
     <div class="row"><div><label>Jumlah</label><select id="gn"><option>5</option><option selected>10</option><option>20</option><option>25</option></select></div>
     <div><label>Jenis soal</label><select id="gj"><option>Pilihan ganda</option><option>Benar/Salah</option>${L?'<option>Pilih semua yang benar</option><option>Essay</option>':''}<option>Campuran</option></select></div></div>
@@ -1941,7 +1987,7 @@ function pBuat(){
     <div><label>Kesulitan</label><select id="gd"><option>Mudah</option><option selected>Sedang</option><option>Sulit</option><option>Campuran</option></select></div></div>
     <div id="kurbox"></div>
     <label>Instruksi khusus (opsional)</label><textarea id="gx" placeholder="contoh: soal cerita sehari-hari, pengecoh masuk akal"></textarea>
-    <div class="mut small" style="margin-top:10px"> Soal dibuat dari sumber tepercaya, harus <b>berbeda</b> dari semua soal yang sudah ada (yang mirip dibuang otomatis), <b>sesuai tingkat/kurikulum</b> yang dipilih, lalu diverifikasi silang.${isEng()?' Semua soal 100% bahasa Inggris.':''}</div>
+    <div class="mut small" style="margin-top:10px"> Soal dibuat dari sumber tepercaya, harus <b>berbeda</b> dari semua soal yang sudah ada (yang mirip dibuang otomatis), <b>${spesial?'sesuai materi ilmu dan tingkat':'sesuai tingkat/kurikulum'}</b> yang dipilih, lalu diverifikasi silang.${isEng()?' Semua soal 100% bahasa Inggris.':''}</div>
     <button class="btn full" id="gb" onclick="gen()">Buat soal </button><div id="gm" class="mut small" style="margin-top:10px"></div></div><div id="gres"></div>`;
   drawGen();loadCount();gmodeSet20(m0);
 }
@@ -2699,16 +2745,16 @@ input,select,textarea{background:var(--field)}
 <script src="bahasa-jp-data.js?v=20261121a"></script>
 <script src="bahasa-jp-data2.js?v=20261121a"></script>
 <script src="bahasa-jp-grammar.js?v=20261121a"></script>
-<script src="bahasa.js?v=20261129b"></script>
+<script src="bahasa.js?v=20261129c"></script>
 <script src="rb-core.js?v=20261128g"></script>
 <script src="rb-content.js?v=20261122h"></script>
-<script src="rb-ui.js?v=20261128g"></script>
+<script src="rb-ui.js?v=20261129b"></script>
 <script src="rb-alch.js?v=20261122h"></script>
 <script src="rb-alch-live.js?v=20261122h"></script>
 <script src="rb-v33.js?v=20261121a"></script>
 <script src="rb-xau.js?v=20261128g"></script>
 <script src="rb-admin.js?v=20261128g"></script>
 <script src="rb-music.js?v=20261129a"></script>
-<link rel="stylesheet" href="rb-v35.css?v=20261129a">
+<link rel="stylesheet" href="rb-v35.css?v=20261129c">
 </body>
 </html>

@@ -379,11 +379,6 @@ function langHome() {
         '<span><b>' + mastered + '</b> dikuasai</span>' +
         '<span><b>' + (s.tries ? Math.round(s.ok / s.tries * 100) : 0) + '%</b> akurasi</span>' +
       '</div>' +
-      '<div class="lb-quick">' +
-        (lang === 'jp'
-          ? '<button type="button" onclick="lbTabClick(\'kana\')">あ Kana</button><button type="button" onclick="lbTabClick(\'vocab\')">📗 Kosakata</button><button type="button" onclick="lbTabClick(\'listen\')">🎧 Dengar</button><button type="button" onclick="lbTabClick(\'write\')">✍️ Tulis</button>'
-          : '<button type="button" onclick="lbTabClick(\'flash\')">🎴 Flashcard</button><button type="button" onclick="lbTabClick(\'grammar\')">🧩 Tata bahasa</button><button type="button" onclick="lbTabClick(\'listen\')">🎧 Dengar</button><button type="button" onclick="lbTabClick(\'write\')">✍️ Tulis</button>') +
-      '</div>' +
     '</div>' +
     '<div class="lb-nav" role="tablist">' + nav.map(function (x) {
       return '<button type="button" role="tab" data-lbtab="' + x[0] + '" class="' + (lbCurTab() === x[0] ? 'on' : '') + '" onclick="lbTabClick(\'' + x[0] + '\')">' + x[1] + '</button>';
@@ -1579,7 +1574,7 @@ document.head.insertAdjacentHTML('beforeend', '<style>' +
   '.lb-guide-step i{flex:0 0 28px;height:28px;border-radius:9px;display:grid;place-items:center;background:var(--accent-soft);color:var(--accent);font-style:normal;font-weight:800;font-size:.78rem}' +
   '.lb-guide-step b{display:block;font-size:.88rem}' +
   '.lb-guide-step div div{font-size:.78rem;color:var(--mut);line-height:1.55;margin-top:2px}' +
-    '\n/* ---------- Ruang Bahasa: penyempurnaan tampilan ---------- */\n.lb-quick{display:flex;gap:6px;flex-wrap:wrap;margin-top:12px;position:relative;z-index:1}\n.lb-quick button{\n  flex:1 1 auto;min-height:40px;padding:8px 12px;border-radius:11px;cursor:pointer;\n  background:rgba(255,255,255,.06);border:1px solid var(--line);color:var(--tx);\n  font:inherit;font-size:.76rem;font-weight:750;letter-spacing:-.006em;white-space:nowrap\n}\n.lb-quick button:hover{border-color:var(--line2);background:rgba(255,255,255,.1)}\n.lb-nav{gap:6px;padding-bottom:4px;flex-wrap:wrap}\n.lb-nav button{white-space:nowrap}\n.lb-nav button{font-weight:700;min-height:36px}\n.lb-gq-opts{display:grid;gap:7px;margin-top:10px}\n.lb-gram code{font-size:.72rem;color:var(--accent);background:var(--accent-soft);border:1px solid var(--line);border-radius:8px;padding:2px 7px;margin-left:6px;white-space:normal}\n.lb-gram p{margin:8px 0 4px;font-size:.82rem;line-height:1.7;color:var(--mut)}\n.lb-gex{margin-top:6px;padding:8px 10px;border-radius:10px;background:var(--field);border:1px solid var(--line)}\n.lb-gex-jp{font-weight:650}\n.lb-gex-id{font-size:.8rem;color:var(--mut);margin-top:2px}\n.lb-panel+.lb-panel{margin-top:12px}\n.lb-jp-prompt{letter-spacing:.02em;line-height:1.5;margin-bottom:6px}\n@media(max-width:520px){\n  .lb-quick button{flex:1 1 44%;font-size:.72rem}\n  .lb-nav button{font-size:.72rem;padding:7px 10px}\n}\n' +
+    '\n/* ---------- Ruang Bahasa: penyempurnaan tampilan ---------- */\n.lb-nav{gap:6px;padding-bottom:4px;flex-wrap:wrap}\n.lb-nav button{white-space:nowrap}\n.lb-nav button{font-weight:700;min-height:36px}\n.lb-gq-opts{display:grid;gap:7px;margin-top:10px}\n.lb-gram code{font-size:.72rem;color:var(--accent);background:var(--accent-soft);border:1px solid var(--line);border-radius:8px;padding:2px 7px;margin-left:6px;white-space:normal}\n.lb-gram p{margin:8px 0 4px;font-size:.82rem;line-height:1.7;color:var(--mut)}\n.lb-gex{margin-top:6px;padding:8px 10px;border-radius:10px;background:var(--field);border:1px solid var(--line)}\n.lb-gex-jp{font-weight:650}\n.lb-gex-id{font-size:.8rem;color:var(--mut);margin-top:2px}\n.lb-panel+.lb-panel{margin-top:12px}\n.lb-jp-prompt{letter-spacing:.02em;line-height:1.5;margin-bottom:6px}\n@media(max-width:520px){\n  .lb-nav button{font-size:.72rem;padding:7px 10px}\n}\n' +
   '</style>');
 
 const LB_PHRASES = {
