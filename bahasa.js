@@ -421,13 +421,16 @@ function lbJpQuiz() {
   if (!q) return head + '<div class="card lb-empty"><div class="lb-empty-ico">🎯</div><b>Mulai latihan</b><div class="mut small">Ketuk salah satu jenis di atas.</div></div>';
   return head + lbJqBox();
 }
-function lbJpStartQuiz(mode) {
+function lbJpStartQuiz(mode, prev) {
   if (mode === 'build') { LB.tabJp = 'grammar'; lbBuildStart(); return; }
-  const mix = mode === 'mix';
+  /* `prev` hanya diisi saat lanjut ke soal berikutnya. Tanpa itu, memilih jenis
+     latihan = sesi baru, jadi skor dan nomor soal kembali dari awal (dulu skor
+     sesi lama terbawa dan header langsung menampilkan "Benar 4/9"). */
+  const mix = mode === 'mix' || !!(prev && prev.mix);
   if (mix) mode = ['kana', 'kanji', 'vocab', 'vocabRev'][Math.floor(Math.random() * 4)];
-  const prev = LB.jq || { n: 0, score: 0 };
+  const base = prev || { n: 0, score: 0 };
   const modes = { kana: 'Baca kana', kanji: 'Arti & baca kanji', vocab: 'Arti kosakata (ID→JP)', vocabRev: 'Arti kosakata (JP→ID)', build: 'Susun kalimat' };
-  const q = { mode: mode, mix: mix, label: mix ? 'Campur' : modes[mode], n: (prev.n || 0) + 1, score: prev.score || 0, done: false, ok: false };
+  const q = { mode: mode, mix: mix, label: mix ? 'Campur' : modes[mode], n: (base.n || 0) + 1, score: base.score || 0, done: false, ok: false };
   if (mode === 'kana') {
     const pool = lbKanaFlat(LB.ks === 'kata' ? 'kata' : 'hira');
     const uniq = [], seen = {};
@@ -459,14 +462,14 @@ function lbJqBox() {
     : q.mode === 'vocabRev' ? '<div class="lb-jp-prompt">' + lbEsc(q.prompt) + '</div><div class="mut small" style="margin-bottom:10px">Apa arti kata ini? (' + lbEsc(lbRomaji(q.prompt)) + ')</div>'
     : '<div class="lb-quiz-prompt">Bahasa Jepang dari <b>' + lbEsc(q.prompt) + '</b> adalah …</div>';
   return '<div class="card lb-quiz">' + prompt +
-    q.options.map(function (o, k) {
+    (q.options || []).map(function (o, k) {
       let cls = 'opt';
       if (q.done) { if (k === q.answer) cls += ' ok'; else if (k === q.pick) cls += ' no'; }
       return '<button type="button" class="' + cls + '" ' + (q.done ? 'disabled' : '') + ' onclick="lbJqPick(' + k + ')">' + lbEsc(o) + '</button>';
     }).join('') +
     (q.done ? '<div class="lb-feedback ' + (q.ok ? 'ok' : 'no') + '"><b>' + (q.ok ? '✅ Benar!' : '❌ Belum tepat') + '</b>' +
       '<div class="small" style="margin-top:4px">' + (q.mode === 'kanji' ? 'On\'yomi: ' + lbEsc(it.on) + ' (' + lbEsc(lbRomaji(it.on.split(',')[0])) + ') · Kun\'yomi: ' + lbEsc(it.kun) + ' (' + lbEsc(lbRomaji(it.kun.split(',')[0])) + ')' : q.mode === 'vocab' || q.mode === 'vocabRev' ? lbEsc(it.k) + ' · ' + lbEsc(it.r) + ' · ' + lbEsc(it.a) : lbEsc(it.k) + ' · ' + lbEsc(it.r)) + '</div>' +
-      '<div class="lb-gex-jp" style="margin-top:6px">' + lbAudioBtn(q.mode === 'kanji' ? it.k : it.k, 'jp') + '</div>' +
+      '<div class="lb-gex-jp" style="margin-top:6px">' + lbAudioBtn(it.k, 'jp') + '</div>' +
       '<button class="btn full" style="margin-top:10px" onclick="lbJqNext()">Soal berikutnya ▶</button></div>' : '') +
   '</div>';
 }
@@ -480,12 +483,7 @@ function lbJqPick(k) {
 }
 function lbJqNext() {
   const q = LB.jq; if (!q) return;
-  const st = { n: q.n, score: q.score };
-  const mix = q.mix;
-  LB.jq = { n: st.n, score: st.score };
-  lbJpStartQuiz(mix ? 'mix' : q.mode);
-  LB.jq.n = st.n + 1; LB.jq.score = st.score; LB.jq.mix = mix;
-  lbRender();
+  lbJpStartQuiz(q.mix ? 'mix' : q.mode, { n: q.n, score: q.score, mix: q.mix });
 }
 function lbJpAI() { return lbChatView('jp', ' Sakura Sensei', 'AI ini hanya membahas bahasa Jepang: kana, kanji, partikel, dan percakapan.', LB_STARTERS.jp); }
 
@@ -1040,12 +1038,16 @@ function lbEnQuiz() {
   if (!q) return head + '<div class="card lb-empty"><div class="lb-empty-ico">🎯</div><b>Mulai latihan</b><div class="mut small">Ketuk salah satu jenis di atas.</div></div>';
   return head + lbEnQBox();
 }
-function lbEnStart(mode) {
+function lbEnStart(mode, prev) {
   LB.tabEn = 'quiz';
-  const mix = mode === 'mix';
+  /* `prev` hanya diisi saat lanjut soal; memilih jenis latihan = sesi baru. */
+  const mix = mode === 'mix' || !!(prev && prev.mix);
   if (mix) mode = ['v2', 'v3', 'arti', 'dengar'][Math.floor(Math.random() * 4)];
+  /* Mode tak dikenal (mis. sisa tombol lama) tidak boleh membuat halaman error. */
+  if (['v2', 'v3', 'arti', 'dengar'].indexOf(mode) < 0) mode = 'arti';
+  const base = prev || { n: 0, score: 0 };
   const v = LB_VERBS[Math.floor(Math.random() * LB_VERBS.length)];
-  const q = { mode: mode, mix: mix, modeLabel: { v2: 'Isi bentuk V2', v3: 'Isi bentuk V3', arti: 'Pilih arti yang tepat', dengar: 'Dengarkan lalu pilih verb' }[mode], v: v, n: (LB.q && LB.q.n) || 1, score: (LB.q && LB.q.score) || 0, done: false, ok: false, val: '' };
+  const q = { mode: mode, mix: mix, modeLabel: { v2: 'Isi bentuk V2', v3: 'Isi bentuk V3', arti: 'Pilih arti yang tepat', dengar: 'Dengarkan lalu pilih verb' }[mode], v: v, n: (base.n || 0) + 1, score: base.score || 0, done: false, ok: false, val: '' };
   if (mode === 'arti') {
     const pool = lbUniqOpts(LB_VERBS.map(function (x) { return x.arti; }), v.arti);
     q.options = lbShuffle(pool.concat([v.arti]));
@@ -1071,7 +1073,7 @@ function lbEnQBox() {
   } else {
     body = '<div class="lb-quiz-prompt">' + (q.mode === 'dengar' ? 'Dengarkan bunyinya, lalu pilih verb yang benar.' : 'Apa arti <span class="lb-quiz-verb">' + lbEsc(v.v1) + '</span>?') + '</div>' +
       (q.mode === 'dengar' ? '<div style="text-align:center;margin:6px 0 14px">' + lbAudioBtn(v.v1, 'en', 'lg') + '</div>' : '') +
-      q.options.map(function (o, k) {
+      (q.options || []).map(function (o, k) {
         let cls = 'opt';
         if (q.done) { if (k === q.answer) cls += ' ok'; else if (k === q.pick) cls += ' no'; }
         return '<button type="button" class="' + cls + '" ' + (q.done ? 'disabled' : '') + ' onclick="lbEnPick(' + k + ')">' + lbEsc(o) + '</button>';
@@ -1108,25 +1110,7 @@ function lbEnFinishQ() {
 }
 function lbEnNext() {
   const q = LB.q; if (!q) return;
-  const keep = { n: q.n + 1, score: q.score };
-  const mix = q.mix;
-  const mode = mix ? ['v2', 'v3', 'arti', 'dengar'][Math.floor(Math.random() * 4)] : q.mode;
-  LB.q = null;
-  const v = LB_VERBS[Math.floor(Math.random() * LB_VERBS.length)];
-  LB.q = { mode: mode, mix: mix, modeLabel: { v2: 'Isi bentuk V2', v3: 'Isi bentuk V3', arti: 'Pilih arti yang tepat', dengar: 'Dengarkan lalu pilih verb' }[mode], v: v, n: keep.n, score: keep.score, done: false, ok: false, val: '' };
-  if (mode === 'arti') {
-    const pool = lbShuffle(LB_VERBS.filter(function (x) { return x.arti && x.arti !== v.arti; })).slice(0, 3).map(function (x) { return x.arti; });
-    LB.q.options = lbShuffle(pool.concat([v.arti]));
-    LB.q.answer = LB.q.options.indexOf(v.arti);
-  } else if (mode === 'dengar') {
-    const pool = lbShuffle(LB_VERBS.filter(function (x) { return x.v1 !== v.v1; })).slice(0, 3).map(function (x) { return x.v1; });
-    LB.q.options = lbShuffle(pool.concat([v.v1]));
-    LB.q.answer = LB.q.options.indexOf(v.v1);
-    setTimeout(function () { lbSay(v.v1, 'en'); }, 220);
-  } else {
-    LB.q.answers = String(mode === 'v2' ? v.v2 : v.v3).split('/');
-  }
-  lbRender();
+  lbEnStart(q.mode, { n: q.n, score: q.score, mix: q.mix });
 }
 
 
@@ -1196,7 +1180,6 @@ function lbGramPick(k) {
   G.pick = k; G.done = true;
   const ok = k === G.list[G.i].a;
   if (ok) G.score++;
-  G.n = G.n;
   lbAward('en', ok ? 8 : 2, ok);
   lbRender();
 }
@@ -1320,7 +1303,7 @@ function lbReset(lang) {
   if (!confirm('Reset semua progres dan penguasaan ' + (lang === 'jp' ? 'Jepang' : 'Inggris') + '?')) return;
   try { localStorage.removeItem('lb_stats_' + lang); localStorage.removeItem('lb_mastery_' + lang); } catch (e) { }
   /* Sesi latihan lama ikut dibersihkan supaya skor tidak "nyangkut" setelah reset. */
-  if (lang === 'en') { LB.q = null; LB.fc = null; } else { LB.jq = null; LB.gr = null; LB.build = null; LB.vf = null; }
+  if (lang === 'en') { LB.q = null; LB.fc = null; LB.gq = null; } else { LB.jq = null; LB.gr = null; LB.bld = null; LB.vf = null; }
   if (LB.listen && LB.listen.lang === lang) LB.listen = null;
   if (LB.write && LB.write.lang === lang) LB.write = null;
   lbToast('Progres direset'); lbRender();

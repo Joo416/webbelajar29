@@ -449,11 +449,7 @@ const fixJ=s=>s.replace(/\\(["\\/bfnrtu])|\\/g,(a,g)=>g?a:'\\\\');
 /* ---- penjelasan & penilaian AI ---- */
 function whyP(x){const ok=isOK(x),en=isEng();
   return `${ok?'Siswa menjawab BENAR. Jelaskan singkat konsep di balik jawaban ini dan jebakan pengecohnya.':unans(x)?'Siswa TIDAK menjawab. Jelaskan cara berpikirnya dan kenapa kunci benar.':'Siswa menjawab SALAH. Jelaskan: (1) kenapa jawaban siswa salah, (2) kenapa kunci benar, (3) tips agar tidak keliru lagi.'} ${en?'Explain in simple English (add short Indonesian hints for hard words).':''} Jangan mengubah kunci jawaban.\n${x.teks?'Teks: '+x.teks.slice(0,1500)+'\n':''}Soal: ${x.q}\nPilihan: ${x.o.map((o,i)=>optL(i)+'. '+o).join(' | ')}\nKunci: ${letters(x.a)}\nJawaban siswa: ${letters(x.pick)}\nPembahasan awal: ${x.e||'-'}`}
-async function gradeEssay(q,text){
-  if(!String(text||'').trim())return{sc:0,fb:'Tidak ada jawaban.'};
-  const t=await ai(`Kamu penilai essay ${S.mapel}. ${isEng()?'Write the feedback in English.':'Tulis umpan balik dalam Bahasa Indonesia.'} Nilai jawaban siswa terhadap kunci dan kata kunci; jawaban yang benar dengan kata berbeda tetap diterima. Format WAJIB:\nSKOR: <angka 0-100>\nSudah tepat: ...\nKurang/keliru: ...\nSaran: ...`,[{role:'user',content:`Soal: ${q.q}\n${q.teks?'Teks: '+q.teks.slice(0,1500)+'\n':''}Kunci jawaban: ${q.k}\nKata kunci: ${(q.kw||[]).join(', ')}\nRubrik: ${q.e||'-'}\nJawaban siswa: ${text}`}],false,false,'',undefined,{temp:0.2});
-  const m=t.match(/SKOR:\s*(\d{1,3})/i);return{sc:m?Math.min(100,+m[1]):0,fb:t.replace(/SKOR:\s*\d{1,3}/i,'').trim()};
-}
+/* gradeEssay() ada di rb-core.js (satu implementasi, dipakai juga untuk review). */
 const essayFb=g=>`**Skor: ${g.sc}/100**\n${g.fb}`;
 // ✏️ [TEKS BISA DIUBAH] 🎯 TKA & Sekolah → Latihan & riwayat — fungsi gradeNow(): tulisan yang tampil di web ada di dalam fungsi ini (di antara tanda > < atau di dalam tanda kutip).
 async function gradeNow(i){
@@ -787,7 +783,7 @@ async function tcall(body){
   return j;
 }
 const ldt=(ts,o)=>new Date(ts).toLocaleString('id-ID',o);
-const daysTo=iso=>Math.round((Date.parse(iso+'T00:00:00Z')-Date.parse(new Date().toISOString().slice(0,10)+'T00:00:00Z'))/86400000);
+const daysTo=iso=>{const a=Date.parse(String(iso||'')+'T00:00:00Z');if(!isFinite(a))return NaN;return Math.round((a-Date.parse(new Date().toISOString().slice(0,10)+'T00:00:00Z'))/86400000);};
 // ✏️ [TEKS BISA DIUBAH] 📰 Trading → News — fungsi qualityHtml(): tulisan yang tampil di web ada di dalam fungsi ini (di antara tanda > < atau di dalam tanda kutip).
 function qualityHtml(q){return (q||[]).length?`<div class="card"><h3>✅ Kualitas data (apa yang benar-benar terbaca)</h3>${q.map(x=>`<div class="item"><span>${x.ok?'✅':'⚠️'} ${esc(x.k)}</span><span class="mut small">${x.ok?esc(x.d||''):'tidak tersedia'}</span></div>`).join('')}</div>`:''}
 // ✏️ [TEKS BISA DIUBAH] 📰 Trading → News — fungsi sourcesHtml(): tulisan yang tampil di web ada di dalam fungsi ini (di antara tanda > < atau di dalam tanda kutip).
@@ -797,12 +793,12 @@ function drawCal(){const j=NF.j;if(!j||!$('calbox'))return;$('calbox').innerHTML
 function renderNewsBase(j,stale){
   NF.j=j;NF.stale=stale;
   const d=j.data||{},cards=[],nx=j.next||{};
-  if(d.nfp)cards.push(['NFP '+d.nfp.period,nfmt(d.nfp.change,'K',true),'sebelumnya '+nfmt(d.nfp.prevChange,'K',true)]);
-  if(d.ur)cards.push(['Pengangguran '+d.ur.period,d.ur.value+'%','sebelumnya '+d.ur.prev+'%']);
-  if(d.ahe)cards.push(['Upah per jam '+d.ahe.period,nfmt(d.ahe.mom,'%',true)+' MoM','YoY '+nfmt(d.ahe.yoy,'%',true)]);
-  if(d.cpi)cards.push(['CPI '+d.cpi.period,nfmt(d.cpi.yoy,'%')+' YoY','MoM '+nfmt(d.cpi.mom,'%',true)+' (sebelumnya '+nfmt(d.cpi.prevMom,'%',true)+')']);
-  if(d.core)cards.push(['Core CPI '+d.core.period,nfmt(d.core.yoy,'%')+' YoY','MoM '+nfmt(d.core.mom,'%',true)+' (sebelumnya '+nfmt(d.core.prevMom,'%',true)+')']);
-  const nxt=['NFP','CPI','FOMC'].filter(k=>nx[k]).map(k=>{const n=daysTo(nx[k].date);return `<div class="exp" style="color:var(--tx)"><div class="small mut">${k} • ${esc(nx[k].source)}</div><div style="font-weight:800">${esc(nx[k].date)}</div><div class="small mut">${esc(nx[k].time||'')} ${n>=0?'• '+(n===0?'HARI INI':n+' hari lagi'):''}</div></div>`}).join('');
+  if(d.nfp)cards.push(['NFP '+(d.nfp.period||''),nfmt(d.nfp.change,'K',true),'sebelumnya '+nfmt(d.nfp.prevChange,'K',true)]);
+  if(d.ur)cards.push(['Pengangguran '+(d.ur.period||''),nfmt(d.ur.value,'%'),'sebelumnya '+nfmt(d.ur.prev,'%')]);
+  if(d.ahe)cards.push(['Upah per jam '+(d.ahe.period||''),nfmt(d.ahe.mom,'%',true)+' MoM','YoY '+nfmt(d.ahe.yoy,'%',true)]);
+  if(d.cpi)cards.push(['CPI '+(d.cpi.period||''),nfmt(d.cpi.yoy,'%')+' YoY','MoM '+nfmt(d.cpi.mom,'%',true)+' (sebelumnya '+nfmt(d.cpi.prevMom,'%',true)+')']);
+  if(d.core)cards.push(['Core CPI '+(d.core.period||''),nfmt(d.core.yoy,'%')+' YoY','MoM '+nfmt(d.core.mom,'%',true)+' (sebelumnya '+nfmt(d.core.prevMom,'%',true)+')']);
+  const nxt=['NFP','CPI','FOMC','PPI','PCE'].filter(k=>nx[k]).map(k=>{const d=daysTo(nx[k].date),ok=Number.isFinite(d);return `<div class="exp" style="color:var(--tx)"><div class="small mut">${k} • ${esc(nx[k].source)}</div><div style="font-weight:800">${esc(nx[k].date)}</div><div class="small mut">${esc(nx[k].time||'')} ${ok&&d>=0?'• '+(d===0?'HARI INI':d+' hari lagi'):ok?'• sudah lewat':'• tanggal belum valid'}</div></div>`}).join('');
   const t=new Date(j.fetchedAt);
   ($('nres')||{}).innerHTML=`<div class="card"><div class="mut small">${stale?' TERSIMPAN (bukan data baru) • ':''}Diambil: ${esc(t.toLocaleString('id-ID'))} • AI: ${esc(j.provider||'-')} ${esc(j.model||'')}</div>
     ${nxt?`<h3 style="margin-top:12px">🗓️ Jadwal resmi berikutnya <span class="mut small">(tanggal ET dari bls.gov / federalreserve.gov)</span></h3><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px">${nxt}</div>`:'<div class="warn" style="margin-top:10px">Jadwal resmi tidak terbaca dari BLS/The Fed saat ini; hanya kalender agregator yang tersedia.</div>'}</div>
@@ -1183,8 +1179,9 @@ function fxTable(fx){const e=Object.entries((fx&&fx.pairs)||{});return e.length?
 // ✏️ [TEKS BISA DIUBAH] 🧠 Trading → Analisis (kartu data & hasil) — fungsi renderPro2(): tulisan yang tampil di web ada di dalam fungsi ini (di antara tanda > < atau di dalam tanda kutip).
 function renderPro2(j,stale){
   if(j.pro)return renderPro(j,stale);
+  const box=$('pres');if(!box)return; /* pengguna mungkin sudah pindah tab saat AI menjawab */
   const t=new Date(j.fetchedAt);
-  $('pres').innerHTML=`<div class="card"><div class="mut small" style="margin-bottom:8px">Diambil: ${esc(t.toLocaleString('id-ID'))} • Horizon ${esc(j.horizon||'')}</div>${j.pending?'<div class="exp">⏳ AI sedang menyusun analisis bias per pair. Data di bawah sudah dikumpulkan lebih dulu.</div>':`<div class="warn">AI belum menghasilkan analisis yang valid${j.aiError?': '+esc(j.aiError):''}. Data di bawah tetap valid.</div>${j.raw?`<div class="exp" style="color:var(--tx);margin-top:8px">${fmtMd(j.raw)}</div>`:''}<button class="btn full" onclick="retryProAI()">🔁 Ulangi analisis AI saja</button>`}</div>${keyDataHtml(j)}${qualityHtml(j.quality)}${sourcesHtml(j.sources)}${(j.notes||[]).length?`<div class="mut small">⚠️ Catatan teknis: ${esc(j.notes.join(' | ').slice(0,1600))}</div>`:''}`;
+  box.innerHTML=`<div class="card"><div class="mut small" style="margin-bottom:8px">Diambil: ${esc(t.toLocaleString('id-ID'))} • Horizon ${esc(j.horizon||'')}</div>${j.pending?'<div class="exp">⏳ AI sedang menyusun analisis bias per pair. Data di bawah sudah dikumpulkan lebih dulu.</div>':`<div class="warn">AI belum menghasilkan analisis yang valid${j.aiError?': '+esc(j.aiError):''}. Data di bawah tetap valid.</div>${j.raw?`<div class="exp" style="color:var(--tx);margin-top:8px">${fmtMd(j.raw)}</div>`:''}<button class="btn full" onclick="retryProAI()">🔁 Ulangi analisis AI saja</button>`}</div>${keyDataHtml(j)}${qualityHtml(j.quality)}${sourcesHtml(j.sources)}${(j.notes||[]).length?`<div class="mut small">⚠️ Catatan teknis: ${esc(j.notes.join(' | ').slice(0,1600))}</div>`:''}`;
 }
 // ✏️ [TEKS BISA DIUBAH] 🧠 Trading → Analisis (kartu data & hasil) — fungsi pPro(): tulisan yang tampil di web ada di dalam fungsi ini (di antara tanda > < atau di dalam tanda kutip).
 function pPro(){
@@ -1774,9 +1771,10 @@ function catFor(){
 // ✏️ [TEKS BISA DIUBAH] Daftar teks LV18: Pilihan tingkat penjelasan tutor sekolah.
 const LV18=['SD','SMP','SMA','TKA / UTBK','Umum'];
 const tutorLevel18=()=>{try{const v=localStorage.getItem('tlv18');return LV18.includes(v)?v:'SMA'}catch(e){return'SMA'}};
-const tutorVerify18=()=>{try{return localStorage.getItem('tver18')!=='0'}catch(e){return true}};
+/* Tutor selalu teliti: tidak ada lagi mode cepat. Setiap jawaban dicari dari
+   sumber tepercaya lalu diperiksa silang model kedua. */
+const tutorVerify18=()=>true;
 function tlvSet18(v){try{localStorage.setItem('tlv18',v)}catch(e){}}
-function tverSet18(v){try{localStorage.setItem('tver18',v)}catch(e){}}
 // ✏️ [TEKS BISA DIUBAH] Daftar teks CONF18: Label keyakinan jawaban tutor.
 const CONF18={tinggi:['✅','Keyakinan tinggi'],sedang:['🟡','Keyakinan sedang'],rendah:['🔴','Keyakinan rendah']};
 // ✏️ [TEKS BISA DIUBAH] Daftar teks STARTERS18: Contoh pertanyaan yang muncul di tutor (aman diubah/ditambah).
@@ -1786,27 +1784,15 @@ const STARTERS18={
  'IPS':['Apa penyebab dan dampak Perang Dunia II?','Jelaskan perbedaan inflasi dan deflasi','Bagaimana kondisi kependudukan Indonesia menurut data terbaru?'],
  'Bahasa Indonesia':['Apa beda kata baku dan tidak baku? Beri contoh','Jelaskan struktur teks eksposisi','Kapan "di" ditulis serangkai dan kapan dipisah?'],
  'Bahasa Inggris':['Explain the difference between present perfect and simple past','Bagaimana memakai conditional sentences type 2?','Give me tips to improve TOEFL reading'],
- 'Umum (Trivia Dunia)':['Berapa penduduk dan PDB per kapita Jepang menurut data terbaru?','Bagaimana gunung berapi terbentuk?','Negara apa saja yang berbatasan darat dengan Brasil?']
+ 'Umum (Trivia Dunia)':['Berapa penduduk dan PDB per kapita Jepang menurut data terbaru?','Bagaimana gunung berapi terbentuk?','Negara apa saja yang berbatasan darat dengan Brasil?'],
+ 'Psikologi':['Apa beda pengondisian klasik dan operan?','Bagaimana working memory bekerja menurut Baddeley?','Apa itu bias konfirmasi dan bagaimana mengatasinya?'],
+ 'Sosiologi':['Apa itu fakta sosial menurut Durkheim?','Jelaskan stratifikasi sosial dan mobilitas sosial','Kenapa globalisasi bisa memicu glokalisasi budaya?']
 };
 // ✏️ [TEKS BISA DIUBAH] 🤖 Tutor (sekolah & Trading) — fungsi drawChat(): tulisan yang tampil di web ada di dalam fungsi ini (di antara tanda > < atau di dalam tanda kutip).
-function starter18(i){const t=(STARTERS18[S.mapel]||[])[i];if(t&&$('ci')){$('ci').value=t;send2()}}
-async function send(){
-  const v=(($('ci')||{}).value||'').trim();if(!v)return;$('ci').value='';
-  const c=S.chat[S.mapel]=S.chat[S.mapel]||[];c.push({role:'user',content:v},{role:'assistant',content:'⏳ Memahami pertanyaan, mencari sumber tepercaya, dan memeriksa jawaban...'});drawChat();
-  let h=c.slice(0,-1).filter(m=>!/^(⚠️|⏳)/.test(m.content)).slice(-12);while(h.length&&h[0].role!=='user')h.shift();
-  const slot=c[c.length-1];
-  try{const j=await tutorCall18(S.mapel,h,{verify:tutorVerify18()});slot.content=j.text;slot.meta=metaOf18(j)}
-  catch(e){slot.content='⚠️ '+e.message}
-  if($('chat'))drawChat();
-}
-/* penjelasan soal (benar/salah) juga bersumber & diperiksa */
-async function explainAI(prompt){
-  const j=await tutorCall18(S.mapel,[{role:'user',content:String(prompt)}],{mode:'explain',verify:true});let t=j.text;
-  const cs=(j.sources||[]).filter(s=>(j.cited||[]).includes(s.n)&&/^https?:\/\//.test(s.uri)).slice(0,3);
-  if(cs.length)t+='\n\n Sumber: '+cs.map(s=>`[[${String(s.title).replace(/[|\]]/g,' ').slice(0,60)}|${s.uri}]]`).join(' • ');
-  if(j.confidence&&CONF18[j.confidence])t+=`\n${CONF18[j.confidence][0]} ${CONF18[j.confidence][1]}${j.verified?' • diperiksa silang':''}`;
-  return t;
-}
+function starter18(i){const base=STARTERS18[S.mapel]||((typeof TOPICS!=='undefined'&&TOPICS[S.mapel])||[]).slice(0,3).map(x=>'Jelaskan '+x+' dengan contoh praktik');const t=base[i];if(t&&$('ci')){$('ci').value=t;send2()}}
+/* send() & explainAI(): implementasi tunggal ada di rb-core.js (dimuat setelah
+   blok ini). Duplikat di sini dulu menutupi versi rb-core tetapi tidak pernah
+   dipakai, sehingga mudah berbeda perilaku. */
 /* soal Mapel Umum: data global terverifikasi (data negara PBB/Bank Dunia + kutipan sumber ensiklopedia) */
 // ✏️ [TEKS BISA DIUBAH] 🤖 Tutor (sekolah & Trading) — fungsi worldQs18(): tulisan yang tampil di web ada di dalam fungsi ini (di antara tanda > < atau di dalam tanda kutip).
 async function worldQs18(n){
@@ -1860,20 +1846,7 @@ function metaHtml18(m){
   const src=m.src||[];
   return `<div class="small mut" style="margin-top:8px">${L.join(' • ')}</div>${src.length?`<details style="margin-top:4px"><summary class="small" style="cursor:pointer;color:var(--b)">Sumber (${src.length})</summary>${src.map(s=>`<div class="small">[${esc(s.n)}] ${/^https?:\/\//.test(s.uri)?`<a href="${esc(s.uri)}" target="_blank" rel="noopener noreferrer" style="color:var(--b)">${esc(s.title)}</a>`:esc(s.title)}${s.official?' ':''}${s.cited?' ':''}</div>`).join('')}<div class="small mut"> = sumber resmi/data •  = dipakai dalam jawaban</div></details>`:''}`;
 }
-// ✏️ [TEKS BISA DIUBAH] 🤖 Tutor (sekolah & Trading) — fungsi pTutor(): tulisan yang tampil di web ada di dalam fungsi ini (di antara tanda > < atau di dalam tanda kutip).
-async function pTutor(){
-  const trade=S.sec==='trading',lv=tutorLevel18(),vf=tutorVerify18();
-  const verSel=`<div><label>Pemeriksaan jawaban</label><select onchange="tverSet18(this.value)"><option value="1" ${vf?'selected':''}>Teliti (periksa silang)</option><option value="0" ${vf?'':'selected'}>Cepat</option></select></div>`;
-  const lvSel=trade?'':`<div><label>Tingkat penjelasan</label><select onchange="tlvSet18(this.value)">${LV18.map(x=>`<option ${x===lv?'selected':''}>${esc(x)}</option>`).join('')}</select></div>`;
-  $('pane').innerHTML=`<div class="card"><h3>💬 Tutor ${esc(S.mapel)}</h3>
-    <div class="row">${lvSel}${verSel}</div>
-    <div id="chat" style="margin-top:10px"></div>
-    <div class="row" style="margin-top:12px"><input id="ci" placeholder="${trade?'Tanya konsep trading, rilis berita mendatang, atau kondisi pasar...':'Tanya materi, minta contoh, atau minta dijelaskan...'}" onkeydown="if(event.key==='Enter')send2()"><button class="btn" style="flex:0 0 auto" onclick="send2()">Kirim</button></div>
-    <button class="btn alt full" style="margin-top:8px" onclick="S.chat[S.mapel]=[];drawChat();saveChat()">Hapus percakapan</button>
-    <div class="mut small" style="margin-top:8px">${trade?'Tutor Trading menjawab dari data global tervalidasi (kalender rilis, jadwal resmi BLS/The Fed, yield Treasury, harga harian, fundamental dunia) bila pertanyaannya soal pasar atau berita mendatang. Edukasi, bukan saran finansial.':`Tutor fokus pada ${esc(S.mapel)}. Jawaban memakai sumber resmi bila ada dan diberi tingkat keyakinan; mode Teliti memakai model kedua untuk memeriksa.`}</div></div>`;
-  if(!S.chat[S.mapel]){S.chat[S.mapel]=[];try{const d=await db.collection('chat').doc(chatId()).get();if(d.exists)S.chat[S.mapel]=d.data().msgs||[]}catch(e){}}
-  if($('chat'))drawChat();
-}
+/* pTutor(): implementasi tunggal ada di rb-core.js (dimuat setelah blok ini). */
 /* ---------- Admin: uji semua AI & pencarian ---------- */
 function hint19(x){
   if(!x.keys||x.ok)return'';
@@ -2745,8 +2718,8 @@ input,select,textarea{background:var(--field)}
 <script src="bahasa-jp-data.js?v=20261121a"></script>
 <script src="bahasa-jp-data2.js?v=20261121a"></script>
 <script src="bahasa-jp-grammar.js?v=20261121a"></script>
-<script src="bahasa.js?v=20261129c"></script>
-<script src="rb-core.js?v=20261128g"></script>
+<script src="bahasa.js?v=20261130c"></script>
+<script src="rb-core.js?v=20261130b"></script>
 <script src="rb-content.js?v=20261122h"></script>
 <script src="rb-ui.js?v=20261129b"></script>
 <script src="rb-alch.js?v=20261122h"></script>
@@ -2754,7 +2727,8 @@ input,select,textarea{background:var(--field)}
 <script src="rb-v33.js?v=20261121a"></script>
 <script src="rb-xau.js?v=20261128g"></script>
 <script src="rb-admin.js?v=20261128g"></script>
-<script src="rb-music.js?v=20261129a"></script>
-<link rel="stylesheet" href="rb-v35.css?v=20261129c">
+<script src="rb-fav.js?v=20261130c"></script>
+<script src="rb-music.js?v=20261130e"></script>
+<link rel="stylesheet" href="rb-v35.css?v=20261130d">
 </body>
 </html>

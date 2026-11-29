@@ -15,7 +15,7 @@
   'use strict';
 
   var RBM = {
-    panel: null, player: null, ready: false, apiLoading: false, apiFailed: false,
+    panel: null, mini: null, player: null, ready: false, apiLoading: false, apiFailed: false,
     queue: [], index: -1, playing: false, pending: null,
     volume: 70, muted: false, timer: 0, results: [], note: '',
     minimized: false, full: false, searchBusy: false, wantPlay: false,
@@ -65,9 +65,143 @@
     return (u && (u.displayName || u.email)) || '';
   }
 
+  /* ---------- favorit (Firestore + antrean unggah) ----------
+     Logika gabung/tombstone ada di rb-fav.js (RBFav) agar bisa diuji di Node.
+     Setiap perubahan lokal ditandai `pending` lalu dikirim ke Firestore; lagu
+     yang dihapus disimpan sebagai tombstone (deleted:true), bukan dibuang,
+     supaya tidak muncul lagi dari perangkat lain. */
+  var FAV = { list: [], loaded: false, uid: '', err: '', t: 0, flushing: null, dirty: false };
+  var FV = window.RBFav;
+  function favDb() {
+    try { if (window.firebase && window.firebase.firestore) return window.firebase.firestore(); } catch (e) { }
+    return null;
+  }
+  function favUid() { var u = curUser(); return (u && u.uid) || ''; }
+  function favKey(uid) { return 'rbmfav_' + (uid || 'tamu'); }
+  function favRead(key) {
+    if (!FV) return [];
+    try { return FV.clean(JSON.parse(localStorage.getItem(key) || '[]')); } catch (e) { return []; }
+  }
+  function favWrite(key, list) {
+    if (!FV) return;
+    try { localStorage.setItem(key, JSON.stringify(FV.clean(list))); } catch (e) { }
+  }
+  function favSet(list) {
+    if (!FV) return;
+    FAV.list = FV.active(list);
+    paintFav();
+    if (RBM.view === 'fav') renderFav();
+  }
+  function favHas(id) {
+    if (!id) return false;
+    for (var i = 0; i < FAV.list.length; i++) if (FAV.list[i].id === id) return true;
+    return false;
+  }
+  function paintFav() {
+    var cur = currentItem(), on = !!(cur && favHas(cur.id));
+    ['rbm-fav', 'rbm-minifav'].forEach(function (id) {
+      var b = $(id); if (!b) return;
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      b.setAttribute('aria-label', on ? 'Hapus lagu ini dari favorit' : 'Simpan lagu ini ke favorit');
+      b.title = on ? 'Hapus dari favorit' : 'Simpan ke favorit';
+      var s = b.querySelector('span');
+      if (s) s.textContent = on ? '♥' : '♡';
+    });
+    var c = $('rbm-favcount');
+    if (c) c.textContent = String(FAV.list.length);
+  }
+  function favLoad() {
+    if (!FV) return Promise.resolve([]);
+    var fs = favDb(), uid = favUid(), key = favKey(uid);
+    /* Cache hanya berlaku untuk akun yang sama: sesi login bisa berubah setelah
+       halaman dimuat, dan saat itu favorit tamu harus ikut dimigrasikan. */
+    if (FAV.loaded && FAV.uid === uid && Date.now() - (FAV.t || 0) < 60000) { paintFav(); return Promise.resolve(FAV.list); }
+    FAV.uid = uid;
+    var list = favRead(key);
+    if (uid) {
+      /* favorit yang dibuat sebelum login ikut dipindahkan ke akun */
+      var guest = favRead('rbmfav_tamu');
+      if (guest.length) {
+        list = FV.migrateGuest(guest, list, Date.now());
+        favWrite(key, list);
+        try { localStorage.removeItem('rbmfav_tamu'); } catch (e) { }
+      }
+    }
+    favSet(list);
+    FAV.loaded = true; FAV.t = Date.now();
+    if (!fs || !uid) return Promise.resolve(FAV.list);
+
+    return fs.collection('favorit').where('uid', '==', uid).limit(200).get().then(function (snap) {
+      var server = snap.docs.map(function (d) {
+        var x = d.data() || {};
+        /* dokumen lama mungkin tidak menyimpan videoId; id dokumen = uid + '_' + videoId */
+        var vid = x.videoId || String(d.id || '').split('_').pop();
+        return {
+          id: vid, title: x.title, channel: x.channel, thumb: x.thumb,
+          deleted: x.deleted === true,
+          at: x.updatedAt && x.updatedAt.toMillis ? x.updatedAt.toMillis() : 0
+        };
+      });
+      list = FV.merge(list, server);
+      favWrite(key, list);
+      favSet(list);
+      return favFlush(fs, uid, key);
+    }, function (e) {
+      FAV.err = String((e && e.message) || e);
+      note('Favorit belum bisa dibaca dari database (' + esc(FAV.err) + '). Perubahan tetap tersimpan di perangkat ini dan dikirim saat tersambung lagi.');
+      return favFlush(fs, uid, key);
+    });
+  }
+  /* Kirim semua rekaman yang masih pending. Bila perubahan baru masuk saat
+     pengiriman berjalan, jalankan sekali lagi (tanpa berputar tanpa henti). */
+  function favFlush(fs, uid, key) {
+    if (FAV.flushing) { FAV.dirty = true; return FAV.flushing; }
+    var todo = FV.pending(favRead(key));
+    if (!todo.length) return Promise.resolve(FAV.list);
+    var job = Promise.all(todo.map(function (r) {
+      var ref = fs.collection('favorit').doc(uid + '_' + r.id);
+      return ref.set({
+        uid: uid,
+        videoId: r.id,
+        title: r.title,
+        channel: r.channel,
+        thumb: r.thumb,
+        deleted: !!r.deleted,
+        updatedAt: window.firebase.firestore.FieldValue.serverTimestamp()
+      }, { merge: true }).then(function () { return r.id; }, function () { return null; });
+    })).then(function (ids) {
+      var ok = ids.filter(Boolean);
+      favWrite(key, FV.synced(favRead(key), ok));
+      favSet(favRead(key));
+      if (ok.length < todo.length) note('Sebagian favorit belum terkirim ke database; akan dicoba lagi nanti.');
+      FAV.flushing = null;
+      if (FAV.dirty) { FAV.dirty = false; return favFlush(fs, uid, key); }
+      return FAV.list;
+    });
+    FAV.flushing = job;
+    return job;
+  }
+  function favToggle(id, meta) {
+    if (!FV) return;
+    var key = favKey(favUid()), list = FV.toggle(favRead(key), id, meta, Date.now());
+    favWrite(key, list);
+    favSet(list);
+    var fs = favDb(), uid = favUid();
+    if (!fs || !uid) {
+      note('Favorit tersimpan di perangkat ini. Setelah masuk, favorit ini otomatis diunggah ke akunmu.');
+      return;
+    }
+    favFlush(fs, uid, key).then(function () {
+      note(favHas(id) ? 'Disimpan ke favorit (tersimpan di akunmu).' : 'Dihapus dari favorit.');
+    });
+  }
+
   /* ---------- kerangka panel ---------- */
   function build() {
     if (RBM.panel) return;
+    var viz = '';
+    for (var bi = 0; bi < 18; bi++) viz += '<i style="animation-delay:' + (-bi * 0.07).toFixed(2) + 's"></i>';
     var wrap = document.createElement('section');
     wrap.id = 'rbMusicPanel';
     wrap.className = 'rbm';
@@ -85,7 +219,8 @@
             '<span id="rbm-sub">Cari lagu untuk mulai</span>' +
           '</div>' +
           '<div class="rbm-tools">' +
-            '<button type="button" class="rbm-ico play" id="rbm-miniplay" onclick="rbMusicToggle()" aria-label="Putar atau jeda" title="Putar / jeda">▶</button>' +
+            '<button type="button" class="rbm-ico play" id="rbm-headplay" onclick="rbMusicToggle()" aria-label="Putar atau jeda" title="Putar / jeda">▶</button>' +
+            '<button type="button" class="rbm-ico fav" id="rbm-fav" onclick="rbMusicFav()" aria-label="Simpan lagu ini ke favorit" aria-pressed="false" title="Simpan ke favorit"><span>♡</span></button>' +
             '<button type="button" class="rbm-ico" onclick="rbMusicMin()" aria-label="Kecilkan" title="Kecilkan jadi bilah mini">—</button>' +
             '<button type="button" class="rbm-ico" id="rbm-fsbtn" onclick="rbMusicFull()" aria-label="Layar penuh" title="Layar penuh">⛶</button>' +
             '<button type="button" class="rbm-ico danger" onclick="rbMusicClose()" aria-label="Tutup" title="Tutup">✕</button>' +
@@ -101,6 +236,7 @@
             '<input id="rbm-seek" type="range" min="0" max="1000" value="0" step="1" aria-label="Posisi lagu">' +
             '<div class="rbm-times"><span id="rbm-cur">0:00</span><span id="rbm-dur">0:00</span></div>' +
           '</div>' +
+          '<div class="rbm-viz" id="rbm-viz" aria-hidden="true">' + viz + '</div>' +
           '<div class="rbm-controls">' +
             '<div class="rbm-transport">' +
               '<button type="button" class="rbm-btn" id="rbm-loopbtn" onclick="rbMusicLoop()" aria-label="Mode ulang" title="Ulangi: semua">🔁</button>' +
@@ -122,20 +258,32 @@
           '<div class="rbm-switch" role="tablist" aria-label="Daftar">' +
             '<button type="button" id="rbm-tabres" class="on" role="tab" aria-selected="true" onclick="rbMusicView(\'results\')">Hasil pencarian</button>' +
             '<button type="button" id="rbm-tabqueue" role="tab" aria-selected="false" onclick="rbMusicView(\'queue\')">Antrean <span id="rbm-qcount">0</span></button>' +
+            '<button type="button" id="rbm-tabfav" role="tab" aria-selected="false" onclick="rbMusicView(\'fav\')">♥ Favorit <span id="rbm-favcount">0</span></button>' +
           '</div>' +
           '<div class="rbm-list" id="rbm-results" role="tabpanel"></div>' +
           '<div class="rbm-foot" id="rbm-note"></div>' +
         '</div>' +
-        '<div class="rbm-mini">' +
-          '<img id="rbm-miniart" alt="" referrerpolicy="no-referrer">' +
-          '<div class="rbm-mini-txt"><b id="rbm-minititle">Belum ada lagu</b><span id="rbm-minisub">Tekan cari untuk mulai</span></div>' +
-          '<button type="button" class="rbm-btn main" onclick="rbMusicToggle()" aria-label="Putar atau jeda">▶</button>' +
-          '<button type="button" class="rbm-btn" onclick="rbMusicNext()" aria-label="Berikutnya">⏭</button>' +
-          '<button type="button" class="rbm-btn" onclick="rbMusicMin()" aria-label="Besarkan" title="Besarkan">⤢</button>' +
-        '</div>' +
       '</div>';
     document.body.appendChild(wrap);
     RBM.panel = wrap;
+    /* Bilah mini adalah elemen MANDIRI di luar panel. Saat dikecilkan panel
+       digeser keluar layar (.rbm.min) sehingga tidak ada lapisan yang menahan
+       klik halaman, sementara iframe pemutar tetap dirender agar audio jalan. */
+    var mini = document.createElement('div');
+    mini.id = 'rbMusicMini';
+    mini.className = 'rbm-mini';
+    mini.setAttribute('role', 'region');
+    mini.setAttribute('aria-label', 'Musik dikecilkan');
+    mini.innerHTML =
+      '<img id="rbm-miniart" alt="" referrerpolicy="no-referrer">' +
+      '<div class="rbm-mini-txt"><b id="rbm-minititle">Belum ada lagu</b><span id="rbm-minisub">Tekan cari untuk mulai</span></div>' +
+      '<span class="rbm-eq" id="rbm-eq" aria-hidden="true"><i></i><i></i><i></i><i></i></span>' +
+      '<button type="button" class="rbm-btn main" id="rbm-miniplay2" onclick="rbMusicToggle()" aria-label="Putar atau jeda" title="Putar / jeda">▶</button>' +
+      '<button type="button" class="rbm-btn tiny fav" id="rbm-minifav" onclick="rbMusicFav()" aria-pressed="false" aria-label="Simpan ke favorit" title="Simpan ke favorit"><span>♡</span></button>' +
+      '<button type="button" class="rbm-btn tiny" onclick="rbMusicNext()" aria-label="Berikutnya" title="Berikutnya">⏭</button>' +
+      '<button type="button" class="rbm-btn tiny" onclick="rbMusicMin()" aria-label="Besarkan" title="Besarkan">⤢</button>';
+    document.body.appendChild(mini);
+    RBM.mini = mini;
     applyLoopUI();
     applyShuffleUI();
 
@@ -246,10 +394,12 @@
             },
             onStateChange: function (e) {
               var st = e.data;
-              RBM.playing = st === 1;
+              /* 1 = diputar, 3 = buffering (tetap dihitung sedang jalan supaya
+                 ikon jeda/putar tidak berkedip saat jaringan lambat). */
+              RBM.playing = st === 1 || st === 3;
               paintPlay();
-              if (st === 1) { hideLoading(); syncMeta(); startTimer(); }
-              if (st === 2) { stopTimer(); }
+              if (st === 1 || st === 3) { hideLoading(); syncMeta(); startTimer(); }
+              if (st === 2) { stopTimer(); syncMeta(); }
               if (st === 0) { stopTimer(); onEnded(); }
               if (st === 5) { showLoading('Memuat video…'); }
             },
@@ -289,12 +439,31 @@
   }
   function paintPlay() {
     var label = RBM.playing ? '⏸' : '▶';
+    /* Ikon harus sama di header, bilah mini, dan tombol utama. Dulu tombol di
+       bilah mini tidak punya id sehingga selalu menampilkan ▶ walau lagu jalan. */
     setText('rbm-play', label);
-    setText('rbm-miniplay', label);
-    var b = $('rbm-play');
-    if (b) b.setAttribute('aria-label', RBM.playing ? 'Jeda' : 'Putar');
+    setText('rbm-headplay', label);
+    setText('rbm-miniplay2', label);
+    ['rbm-play', 'rbm-headplay', 'rbm-miniplay2'].forEach(function (id) {
+      var b = $(id);
+      if (b) b.setAttribute('aria-label', RBM.playing ? 'Jeda' : 'Putar');
+    });
     var disc = $('rbm-disc');
     if (disc) disc.classList.toggle('spin', !!RBM.playing);
+    if (RBM.panel) RBM.panel.classList.toggle('playing', !!RBM.playing);
+    if (RBM.mini) RBM.mini.classList.toggle('playing', !!RBM.playing);
+  }
+  /* Selaraskan ikon dengan keadaan pemutar yang sebenarnya (bukan tebakan). */
+  function syncPlaying() {
+    try {
+      if (RBM.player && RBM.player.getPlayerState) {
+        var st = RBM.player.getPlayerState();
+        if (st === 1 || st === 2 || st === 0 || st === 5) {
+          RBM.playing = st === 1;
+          paintPlay();
+        }
+      }
+    } catch (e) { }
   }
   function currentItem() { return RBM.queue[RBM.index] || null; }
   function syncMeta() {
@@ -311,6 +480,7 @@
     if (art && cur.id) art.src = cur.thumb || ('https://i.ytimg.com/vi/' + cur.id + '/mqdefault.jpg');
     document.title = RBM.playing ? t + ' · Ruang Belajar' : 'Ruang Belajar';
     paintQueueCount();
+    paintFav();
   }
   function fmtTime(s) {
     s = Math.max(0, Math.floor(Number(s) || 0));
@@ -325,6 +495,9 @@
       try { c = RBM.player.getCurrentTime() || 0; d = RBM.player.getDuration() || 0; } catch (e) { return; }
       setText('rbm-cur', fmtTime(c));
       setText('rbm-dur', fmtTime(d));
+      /* Selaraskan ikon dengan keadaan pemutar yang sebenarnya, termasuk saat
+         pemutaran dijeda/diblokir browser tanpa memicu onStateChange. */
+      syncPlaying();
       var sk = $('rbm-seek');
       if (sk && d && document.activeElement !== sk) sk.value = String(Math.round(c / d * 1000));
     }, 800);
@@ -335,7 +508,9 @@
   function play(id, title) {
     if (!id) return;
     build();
-    open();
+    /* Saat dikecilkan, jangan buka panel lagi (mis. lagu berganti otomatis):
+       cukup perbarui bilah mini. */
+    if (!RBM.minimized) open();
     RBM.wantPlay = true;
     if (!RBM.ready) {
       RBM.pending = { id: id, title: title };
@@ -358,9 +533,12 @@
     store('lastTitle', title || '');
     RBM.playing = true;
     paintPlay();
+    paintFav();
     setTimeout(function () {
       try { if (RBM.player && RBM.player.playVideo) RBM.player.playVideo(); } catch (e) { }
     }, 260);
+    /* bila autoplay ditolak browser, ikon jangan terus menampilkan ⏸ */
+    setTimeout(syncPlaying, 1800);
   }
 
   function onEnded() {
@@ -383,11 +561,17 @@
     build();
     RBM.panel.classList.add('on');
     RBM.panel.classList.remove('min');
+    RBM.panel.setAttribute('aria-modal', 'true');
+    RBM.panel.removeAttribute('aria-hidden');
+    if (RBM.mini) RBM.mini.classList.remove('on');
     RBM.minimized = false;
+    document.documentElement.classList.remove('rbm-mini-on');
     document.documentElement.classList.add('rbm-open');
     document.body.classList.add('rbm-open');
     paintNote();
     paintQueueCount();
+    paintFav();
+    favLoad();
     if (!RBM.player) mount();
     var q = $('rbm-q');
     if (q && !RBM.results.length && !q.value) setTimeout(function () { try { q.focus({ preventScroll: true }); } catch (e) { } }, 220);
@@ -395,7 +579,15 @@
 
   function close() {
     if (!RBM.panel) return;
+    /* Tombol tutup = berhenti. Tanpa ini audio tetap berbunyi tanpa kontrol
+       apa pun (bilah mini ikut disembunyikan). Tombol — tetap untuk mendengarkan. */
+    try { if (RBM.player && RBM.playing) RBM.player.pauseVideo(); } catch (e) { }
+    RBM.playing = false;
+    paintPlay();
     RBM.panel.classList.remove('on', 'min');
+    RBM.panel.removeAttribute('aria-hidden');
+    if (RBM.mini) RBM.mini.classList.remove('on');
+    document.documentElement.classList.remove('rbm-mini-on');
     RBM.minimized = false;
     document.documentElement.classList.remove('rbm-open');
     document.body.classList.remove('rbm-open');
@@ -419,6 +611,7 @@
     var box = $('rbm-results');
     if (!box) return;
     if (RBM.view === 'queue') return renderQueue();
+    if (RBM.view === 'fav') return renderFav();
     if (!RBM.results.length) {
       box.innerHTML = '<div class="rbm-empty"><b>Mulai dari sini</b><span>Ketik judul lagu, pilih pintasan di atas, atau tempel tautan YouTube.</span></div>';
       return;
@@ -452,6 +645,24 @@
     }).join('');
   }
 
+  function renderFav() {
+    var box = $('rbm-results');
+    if (!box) return;
+    if (!FAV.list.length) {
+      box.innerHTML = '<div class="rbm-empty"><b>Belum ada lagu favorit</b><span>Putar lagu, lalu tekan hati ♡ di samping judul. Favorit disimpan di akunmu, jadi tidak hilang saat riwayat atau cache dibersihkan.</span></div>';
+      return;
+    }
+    var cur = currentItem();
+    box.innerHTML = FAV.list.map(function (x, i) {
+      var on = !!(cur && cur.id === x.id);
+      return '<div class="rbm-item' + (on ? ' on' : '') + '">' +
+        '<button type="button" class="rbm-art" onclick="rbMusicFavPlay(' + i + ')" aria-label="Putar ' + esc(x.title) + '">' +
+        '<img src="' + esc(x.thumb || ('https://i.ytimg.com/vi/' + x.id + '/mqdefault.jpg')) + '" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.style.visibility=\'hidden\'"><i aria-hidden="true">' + (on && RBM.playing ? '⏸' : '▶') + '</i></button>' +
+        '<button type="button" class="rbm-item-txt" onclick="rbMusicFavPlay(' + i + ')"><b>' + esc(x.title || 'Video YouTube') + '</b><small>' + esc(x.channel || 'YouTube') + (on ? ' · sedang diputar' : '') + '</small></button>' +
+        '<button type="button" class="rbm-btn tiny fav on" onclick="rbMusicFavRemove(' + i + ')" aria-label="Hapus dari favorit" title="Hapus dari favorit">♥</button></div>';
+    }).join('');
+  }
+
   function searchError(q, msg) {
     renderResults([]);
     var box = $('rbm-results');
@@ -468,15 +679,54 @@
   window.rbMusicMin = function () {
     if (!RBM.panel) return;
     RBM.minimized = !RBM.minimized;
-    RBM.panel.classList.toggle('min', RBM.minimized);
     if (RBM.minimized) {
+      /* Panel TIDAK diubah ke display:none: iframe pemutar harus tetap dirender
+         supaya audio YouTube tidak dijeda browser (terutama di ponsel). Panel
+         digeser keluar layar + pointer-events:none, jadi halaman bisa diklik lagi
+         sementara lagu tetap berbunyi. */
+      RBM.panel.classList.add('on', 'min');
+      RBM.panel.setAttribute('aria-modal', 'false');
+      /* lepaskan fokus dari panel sebelum disembunyikan dari pembaca layar */
+      try { if (document.activeElement && RBM.panel.contains(document.activeElement)) document.activeElement.blur(); } catch (e) { }
+      RBM.panel.setAttribute('aria-hidden', 'true');
+      if (RBM.mini) RBM.mini.classList.add('on');
+      document.documentElement.classList.add('rbm-mini-on');
       document.documentElement.classList.remove('rbm-open');
       document.body.classList.remove('rbm-open');
+      syncPlaying();
       syncMeta();
+      paintFav();
     } else {
+      if (RBM.mini) RBM.mini.classList.remove('on');
+      document.documentElement.classList.remove('rbm-mini-on');
+      RBM.panel.classList.add('on');
+      RBM.panel.classList.remove('min');
+      RBM.panel.setAttribute('aria-modal', 'true');
+      RBM.panel.removeAttribute('aria-hidden');
       document.documentElement.classList.add('rbm-open');
       document.body.classList.add('rbm-open');
+      syncPlaying();
+      syncMeta();
+      paintFav();
     }
+  };
+  window.rbMusicFav = function () {
+    var x = currentItem();
+    if (!x || !x.id) { note('Putar satu lagu dulu, lalu tekan hati untuk menyimpannya ke favorit.'); return; }
+    favToggle(x.id, x);
+  };
+  window.rbMusicFavRemove = function (i) {
+    var x = FAV.list[i];
+    if (x) favToggle(x.id, x);
+  };
+  window.rbMusicFavPlay = function (i) {
+    var x = FAV.list[i];
+    if (!x) return;
+    RBM.queue = FAV.list.map(function (y) { return { id: y.id, title: y.title, channel: y.channel, thumb: y.thumb }; });
+    RBM.index = i;
+    paintQueueCount();
+    play(x.id, x.title);
+    renderFav();
   };
   window.rbMusicFull = function () {
     if (!RBM.panel) return;
@@ -498,16 +748,31 @@
     mount();
   };
   window.rbMusicView = function (v) {
-    RBM.view = v === 'queue' ? 'queue' : 'results';
-    var a = $('rbm-tabres'), b = $('rbm-tabqueue');
+    RBM.view = v === 'queue' ? 'queue' : v === 'fav' ? 'fav' : 'results';
+    var a = $('rbm-tabres'), b = $('rbm-tabqueue'), c = $('rbm-tabfav');
     if (a) { a.classList.toggle('on', RBM.view === 'results'); a.setAttribute('aria-selected', String(RBM.view === 'results')); }
     if (b) { b.classList.toggle('on', RBM.view === 'queue'); b.setAttribute('aria-selected', String(RBM.view === 'queue')); }
-    if (RBM.view === 'queue') renderQueue(); else renderResults(RBM.results);
+    if (c) { c.classList.toggle('on', RBM.view === 'fav'); c.setAttribute('aria-selected', String(RBM.view === 'fav')); }
+    if (RBM.view === 'queue') renderQueue();
+    else if (RBM.view === 'fav') renderFav();
+    else renderResults(RBM.results);
   };
 
   /* ---------- kontrol ---------- */
   window.rbMusicToggle = function () {
-    if (!RBM.player || !RBM.ready) { build(); mount(); return; }
+    if (!RBM.player || !RBM.ready) {
+      /* Pemutar belum siap: jangan diam saja — siapkan lalu mainkan lagu terakhir. */
+      build();
+      var cur = currentItem();
+      var lastId = store('lastId');
+      if (!cur && lastId && /^[A-Za-z0-9_-]{11}$/.test(lastId)) cur = { id: lastId, title: store('lastTitle') || 'Musik YouTube' };
+      if (cur && cur.id) {
+        RBM.pending = cur; RBM.wantPlay = true;
+        showLoading('Menyiapkan ' + (cur.title || 'video') + '…');
+      } else note('Cari dan pilih satu lagu dulu, lalu tekan putar.');
+      mount();
+      return;
+    }
     try {
       if (RBM.playing) { RBM.player.pauseVideo(); RBM.playing = false; }
       else { RBM.player.playVideo(); RBM.playing = true; }
@@ -710,5 +975,19 @@
     var q = store('lastQuery');
     if (q) { var f = $('rbm-q'); if (f) f.value = q; }
     renderResults([]);
+    paintFav();
+    favLoad();
+    /* Sesi login biasanya terbaca setelah DOM siap. Saat itu favorit tamu harus
+       ikut dipindahkan & diunggah tanpa menunggu panel musik dibuka. */
+    try {
+      if (window.firebase && window.firebase.auth) {
+        window.firebase.auth().onAuthStateChanged(function (u) {
+          if (!u || !FV) return;
+          var key = favKey(u.uid);
+          var perlu = favRead('rbmfav_tamu').length > 0 || FV.pending(favRead(key)).length > 0;
+          if (perlu) favLoad();
+        });
+      }
+    } catch (e) { }
   });
 })();

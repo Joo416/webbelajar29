@@ -823,23 +823,57 @@ html[data-theme=light] .rbm-go{color:#fff}
 .rbm-foot{font-size:.66rem;line-height:1.6;color:var(--mut);border-top:1px solid var(--line);padding-top:8px}
 .rbm-foot b{color:var(--tx)}
 .rbm-foot a,.rbm-link{color:var(--accent);text-decoration:none;font-weight:700}
-.rbm-mini{display:none}
-/* --- keadaan dikecilkan: bilah mini ringkas, tidak menutupi konten --- */
-.rbm.min{z-index:75}
+/* --- keadaan dikecilkan ---
+   Panel TIDAK memakai display:none: iframe pemutar harus tetap dirender agar
+   audio YouTube tidak dijeda browser (terutama di ponsel). Panel digeser keluar
+   layar dan pointer-events:none, jadi tidak ada lapisan yang menahan klik. */
+.rbm.min{
+  display:block;pointer-events:none;z-index:0;
+  transform:translateX(-150vw);transition:transform .2s ease
+}
 .rbm.min .rbm-scrim{display:none;animation:none}
-.rbm.min .rbm-win{
-  width:min(320px,calc(100vw - 24px));right:12px;bottom:12px;border-radius:16px;max-height:none;
-  background:var(--card);border-color:var(--line2)
+/* --- bilah mini: elemen mandiri di luar panel, jadi halaman tetap bisa diklik --- */
+.rbm-mini{
+  position:fixed;z-index:74;right:12px;bottom:12px;
+  width:min(340px,calc(100vw - 24px));
+  display:none;align-items:center;gap:8px;padding:8px 9px;
+  border-radius:16px;border:1px solid var(--line2);
+  background:linear-gradient(90deg,var(--accent-soft),var(--card) 62%);
+  box-shadow:0 18px 38px -22px rgba(0,0,0,.95);
+  font-family:var(--font-ui);pointer-events:auto
 }
-.rbm.min .rbm-head,.rbm.min .rbm-body{display:none}
-.rbm.min .rbm-mini{
-  display:flex;align-items:center;gap:8px;padding:7px 8px;
-  background:linear-gradient(90deg,var(--accent-soft),transparent 70%)
-}
+.rbm-mini.on{display:flex;animation:rbmIn .18s ease-out}
+/* ruang bawah agar bilah mini tidak menutupi tombol terakhir halaman */
+html.rbm-mini-on body{padding-bottom:92px}
 .rbm-mini img{width:44px;height:31px;border-radius:7px;object-fit:cover;background:var(--field);flex:0 0 auto}
 .rbm-mini-txt{min-width:0;flex:1;display:flex;flex-direction:column;line-height:1.25}
 .rbm-mini-txt b{font-size:.74rem;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .rbm-mini-txt span{font-size:.64rem;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* --- animasi lagu (equalizer) --- */
+.rbm-eq{display:flex;align-items:flex-end;gap:2px;height:16px;flex:0 0 auto}
+.rbm-eq i{width:3px;height:30%;border-radius:2px;background:var(--accent);animation:rbmEqMini .8s ease-in-out infinite alternate;animation-play-state:paused;opacity:.85}
+.rbm-eq i:nth-child(2){animation-duration:.55s}
+.rbm-eq i:nth-child(3){animation-duration:1s}
+.rbm-eq i:nth-child(4){animation-duration:.7s}
+/* equalizer hanya ada di bilah mini (panel penuh memakai .rbm-viz) */
+.rbm-mini.playing .rbm-eq i{animation-play-state:running}
+@keyframes rbmEqMini{from{height:18%}to{height:100%}}
+.rbm-viz{display:flex;align-items:flex-end;gap:2px;height:24px;opacity:.7}
+.rbm-viz i{flex:1 1 auto;height:15%;min-width:2px;border-radius:2px;background:linear-gradient(180deg,var(--accent),var(--accent2));animation:rbmWave 1.2s ease-in-out infinite alternate;animation-play-state:paused}
+.rbm-viz i:nth-child(3n){animation-duration:1.5s}
+.rbm-viz i:nth-child(4n){animation-duration:.9s}
+.rbm-viz i:nth-child(5n){animation-duration:1.8s}
+.rbm.playing .rbm-viz i{animation-play-state:running}
+.rbm:not(.playing) .rbm-viz{opacity:.28}
+@keyframes rbmWave{0%{height:12%}50%{height:82%}100%{height:38%}}
+/* cincin lembut pada cakram saat lagu berjalan */
+.rbm.playing .rbm-disc::before{
+  content:"";position:absolute;inset:-5px;border-radius:50%;
+  border:1px solid var(--accent-soft);animation:rbmPulse 2.4s ease-out infinite
+}
+@keyframes rbmPulse{0%{transform:scale(.92);opacity:.75}100%{transform:scale(1.22);opacity:0}}
+.rbm-ico.fav.on,.rbm-btn.fav.on{border-color:var(--no);background:var(--no-soft);color:var(--no)}
+@media(prefers-reduced-motion:reduce){.rbm-eq i,.rbm-viz i{animation:none!important}.rbm-viz i{height:45%}}
 /* --- layar penuh --- */
 .rbm.full .rbm-win{inset:0;right:0;bottom:0;width:100%;max-height:none;border-radius:0;border:0}
 .rbm.full .rbm-body{max-width:760px;width:100%;margin:0 auto;flex:1;overflow-y:auto}
@@ -872,6 +906,7 @@ html[data-theme=light] .rbm-go{color:#fff}
 @media(prefers-reduced-motion:reduce){
   .rbm-win,.rbm-scrim,.rbm-disc.spin i{animation:none}
 }
+@media(max-width:420px){.rbm-mini{left:8px;right:8px;width:auto}.rbm-eq{display:none}}
 
 /* ---------- penyempurnaan tipografi & tata letak (seluruh aplikasi) ---------- */
 body{font-weight:450;letter-spacing:-.006em;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
