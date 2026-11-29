@@ -1,12 +1,12 @@
 'use strict';
 /* ==========================================================================
    Tes permanen untuk tab Belajar:
-   - Panduan menulis ke #pane (bug lama: pPanduan hanya `return` string,
-     sedangkan pane() memanggil fungsi tanpa memakai nilai kembalian).
-   - Tab "Belajar Soal" sudah dihapus dan diganti Kurikulum.
-   - Kurikulum merender peta topik + rencana 4 minggu.
-   - Pelajaran spesial (Psikologi/Sosiologi) hanya terbuka untuk admin atau
-     akun yang diizinkan; mapel terkunci tidak muncul di menu pelajaran.
+   - Panduan menulis ke #pane dan hanya berisi panduan (tanpa kartu tombol).
+   - Tab "Kurikulum" sudah dihapus; kurikulum dipakai di Buat Soal.
+   - Pencarian pelajaran/topik tersedia di Latihan.
+   - Kunci jawaban disembunyikan saat membuat soal dan muncul di hasil akhir.
+   - Pelajaran spesial (Psikologi/Sosiologi) hanya terbuka bagi admin/akun
+     yang diizinkan, dan tidak muncul di menu pelajaran bila terkunci.
    ========================================================================== */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -18,7 +18,6 @@ const ROOT = path.resolve(__dirname, '..');
 const CORE = fs.readFileSync(path.join(ROOT, 'rb-core.js'), 'utf8');
 const INDEX = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8').replace(/\r\n/g, '\n');
 
-/* Ambil satu fungsi dari teks sumber dengan menghitung kurung kurawal. */
 function extractFn(src, name) {
   const start = src.indexOf('function ' + name + '(');
   assert.ok(start >= 0, 'fungsi ' + name + ' harus ada di sumber');
@@ -45,12 +44,12 @@ function coreSandbox() {
   const sandbox = {
     console, Math, Date, Intl, JSON, Number, String, Array, Object, Boolean, isFinite,
     parseInt, parseFloat, setTimeout, clearTimeout, setInterval, clearInterval, Promise, RegExp, Error,
+    $: id => (id === 'pane' ? pane : id === 'app' ? app : null),
     localStorage: {
       getItem: k => (k in store ? store[k] : null),
       setItem: (k, v) => { store[k] = String(v); },
       removeItem: k => { delete store[k]; }
     },
-    $: id => (id === 'pane' ? pane : id === 'app' ? app : null),
     document: {
       getElementById: id => (id === 'pane' ? pane : id === 'app' ? app : null),
       querySelector: () => null,
@@ -68,28 +67,29 @@ function coreSandbox() {
   return { sandbox, pane, app };
 }
 
-test('Panduan Belajar menulis ke #pane (tidak lagi kosong)', () => {
+test('Panduan menulis ke #pane dan hanya berisi panduan', () => {
   const { sandbox, pane } = coreSandbox();
   sandbox.S = { sec: 'sekolah', tab: 'panduan', mapel: 'Matematika' };
   const html = sandbox.pPanduan();
-  assert.equal(typeof html, 'string');
-  assert.ok(html.length > 800, 'HTML panduan harus berisi, bukan string kosong');
-  assert.ok(pane.innerHTML.length > 800, '#pane harus diisi langsung oleh pPanduan');
+  assert.ok(html.length > 900);
+  assert.ok(pane.innerHTML.length > 900, '#pane harus diisi langsung oleh pPanduan');
   assert.match(pane.innerHTML, /Alur 7 langkah/);
+  assert.match(pane.innerHTML, /Cukup 3 langkah/);
   assert.match(pane.innerHTML, /Cara progres dihitung/);
   assert.match(pane.innerHTML, /Data hilang setelah ganti perangkat/);
+  assert.match(pane.innerHTML, /Pertanyaan yang sering muncul/);
 });
 
-test('Panduan tidak lagi menawarkan tab Belajar Soal dan menyebut Kurikulum', () => {
+test('Kartu tombol di puncak panduan sudah dihapus', () => {
   const { sandbox, pane } = coreSandbox();
   sandbox.S = { sec: 'sekolah', tab: 'panduan', mapel: 'IPA' };
   sandbox.pPanduan();
-  assert.doesNotMatch(pane.innerHTML, /Belajar Soal/, 'istilah Belajar Soal harus hilang');
-  assert.match(pane.innerHTML, /Kurikulum/);
-  assert.match(pane.innerHTML, /pelajaran spesial/i);
+  assert.doesNotMatch(pane.innerHTML, /Cara memakai Ruang Belajar dari awal sampai akhir/);
+  assert.doesNotMatch(pane.innerHTML, /Mulai latihan<\/button>/);
+  assert.doesNotMatch(pane.innerHTML, /Belajar Soal/);
 });
 
-test('Deretan tab Belajar: tanpa "Belajar Soal", ada Panduan + Kurikulum', () => {
+test('Tab Belajar tanpa "Belajar Soal" dan tanpa tab Kurikulum', () => {
   const { sandbox, app } = coreSandbox();
   sandbox.MAPEL = { sekolah: ['Matematika', 'IPA'] };
   sandbox.SMK_FIELD = {};
@@ -101,100 +101,106 @@ test('Deretan tab Belajar: tanpa "Belajar Soal", ada Panduan + Kurikulum', () =>
   sandbox.homeBase();
   const html = app.innerHTML;
   assert.doesNotMatch(html, /Belajar Soal/);
-  assert.match(html, /Kurikulum/);
-  assert.match(html, /Panduan/);
-  assert.doesNotMatch(html, /S\.tab='soal'/, 'tidak boleh ada tombol yang membuka tab soal');
+  assert.doesNotMatch(html, /S\.tab='kurikulum'/);
+  assert.doesNotMatch(html, /S\.tab='soal'/);
+  assert.ok(html.length > 100, 'homeBase harus merender tab Belajar');
 });
 
-/* ---------------- kurikulum + pelajaran spesial ---------------- */
-function kurikulumCtx(opts) {
+test('Panduan merujuk Buat Soal, bukan tab kurikulum', () => {
+  const { sandbox, pane } = coreSandbox();
+  sandbox.S = { sec: 'sekolah', tab: 'panduan', mapel: 'IPA' };
+  sandbox.pPanduan();
+  assert.match(pane.innerHTML, /Buat Soal/);
+  assert.doesNotMatch(pane.innerHTML, /S\.tab='kurikulum'/);
+});
+
+test('index.html tidak lagi punya pKurikulum atau tab kurikulum', () => {
+  assert.doesNotMatch(INDEX, /function pKurikulum\(/);
+  assert.doesNotMatch(INDEX, /S\.tab='kurikulum'/);
+});
+
+test('Latihan punya pencarian pelajaran/topik', () => {
+  const latihan = extractFn(INDEX, 'pLatihan');
+  assert.match(latihan, /id="tsearch"/);
+  assert.match(latihan, /topicSearch\(/);
+  const fn = extractFn(INDEX, 'topicSearch');
+  assert.match(fn, /rbSubStart/);
+  assert.match(fn, /rbTopicCreate/);
+});
+
+test('Kunci jawaban disembunyikan saat membuat soal', () => {
+  const draw = extractFn(INDEX, 'drawGen');
+  assert.match(draw, /S\.genShow/, 'harus ada pilihan tampilkan kunci');
+  assert.match(draw, /Tampilkan kunci/);
+  assert.match(draw, /disembunyikan saat pembuatan/);
+});
+
+test('Hasil akhir menampilkan semua soal, bukan hanya yang salah', () => {
+  const fin = extractFn(INDEX, 'finish');
+  assert.match(fin, /\$\{ans\.map\(/, 'semua jawaban harus dirangkum');
+  assert.doesNotMatch(fin, /\$\{w\.map\(/);
+  assert.match(fin, /Rincian semua soal/);
+  assert.match(fin, /Jelaskan semua soal dengan AI/);
+});
+
+/* ---------------- pelajaran spesial ---------------- */
+function specialCtx(opts) {
   const o = opts || {};
-  const pane = { innerHTML: '' };
   const ctx = {
     console, Math, Date, Intl, JSON, Number, String, Array, Object, Boolean, Set,
     encodeURIComponent, decodeURIComponent,
-    document: { getElementById: id => (id === 'pane' ? pane : null) },
-    $: id => (id === 'pane' ? pane : null),
     S: { mapel: o.mapel || 'Matematika', admin: !!o.admin, akses: o.akses || [] },
     SPECIAL_MAPEL: ['Psikologi', 'Sosiologi'],
-    TOPICS: { Matematika: ['pecahan', 'aljabar'], Psikologi: ['persepsi', 'memori'], Sosiologi: ['interaksi', 'stratifikasi'] },
+    TOPICS: { Matematika: ['pecahan'], Psikologi: ['persepsi'], Sosiologi: ['interaksi'] },
     MAPEL: { sekolah: ['Matematika', 'Psikologi', 'Sosiologi'] },
     SMK_FIELD: {}, SMK_GROUPS: [],
-    RB_SPECIAL_INFO: {
-      Psikologi: { ico: '🧠', desc: 'Ilmu perilaku', pakai: 'Siswa SMA' },
-      Sosiologi: { ico: '🏙️', desc: 'Ilmu masyarakat', pakai: 'Siswa SMA' }
-    },
-    topicList: lv => (/SMA/.test(String(lv)) ? ['pecahan', 'aljabar', 'geometri', 'statistika'] : []),
-    kurLatLevel: () => o.level || 'SMA Kelas 10',
-    isUmum: () => false,
     esc: s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])),
-    kurLatFetch: () => { },
-    home: () => { },
-    localStorage: { getItem: () => null, setItem: () => { } }
+    home: () => { }
   };
   vm.createContext(ctx);
-  ['rbCanSpecial', 'rbSpecialAll', 'rbSubStart', 'pKurikulum', 'mapelOptions'].forEach(name => {
-    vm.runInContext(extractFn(INDEX, name), ctx, { filename: name + ' (index.html)' });
+  ['rbCanSpecial', 'rbSpecialAll', 'rbSubStart', 'mapelOptions'].forEach(name => {
+    vm.runInContext(extractFn(INDEX, name), ctx, { filename: name });
   });
-  return { ctx, pane };
+  return ctx;
 }
 
-test('Kurikulum merender rencana belajar dan peta topik', () => {
-  const { ctx, pane } = kurikulumCtx({});
-  ctx.pKurikulum();
-  assert.ok(pane.innerHTML.length > 900, 'isi kurikulum harus dirender ke #pane');
-  assert.match(pane.innerHTML, /Rencana 4 minggu/);
-  assert.match(pane.innerHTML, /Peta topik/);
-  assert.match(pane.innerHTML, /Materi acuan real-time/);
-  assert.match(pane.innerHTML, /rbSubStart\(/, 'topik harus bisa diklik untuk latihan');
+test('Admin membuka kedua pelajaran spesial; akun biasa terkunci', () => {
+  const admin = specialCtx({ admin: true });
+  assert.equal(admin.rbCanSpecial('Psikologi'), true);
+  assert.equal(admin.rbCanSpecial('Sosiologi'), true);
+  assert.match(admin.mapelOptions(), /Psikologi/);
+
+  const biasa = specialCtx({ admin: false, akses: [] });
+  assert.equal(biasa.rbCanSpecial('Psikologi'), false);
+  assert.doesNotMatch(biasa.mapelOptions(), /Psikologi/, 'mapel terkunci tidak boleh di menu');
+  assert.match(biasa.mapelOptions(), /Matematika/);
 });
 
-test('Admin melihat Psikologi + Sosiologi sebagai izin aktif', () => {
-  const { ctx, pane } = kurikulumCtx({ admin: true });
-  ctx.pKurikulum();
-  assert.equal(ctx.rbCanSpecial('Psikologi'), true);
-  assert.equal(ctx.rbCanSpecial('Sosiologi'), true);
-  assert.match(pane.innerHTML, /izin aktif/);
-  assert.doesNotMatch(pane.innerHTML, /terkunci/);
-  const opts = ctx.mapelOptions();
-  assert.match(opts, /Psikologi/);
-  assert.match(opts, /Sosiologi/);
-});
-
-test('Pengguna tanpa izin: pelajaran spesial terkunci dan tidak ada di menu', () => {
-  const { ctx, pane } = kurikulumCtx({ admin: false, akses: [] });
-  ctx.pKurikulum();
-  assert.equal(ctx.rbCanSpecial('Psikologi'), false);
-  assert.equal(ctx.rbCanSpecial('Sosiologi'), false);
-  assert.match(pane.innerHTML, /terkunci/);
-  assert.doesNotMatch(pane.innerHTML, /izin aktif/);
-  const opts = ctx.mapelOptions();
-  assert.doesNotMatch(opts, /Psikologi/, 'mapel terkunci tidak boleh muncul di menu');
-  assert.doesNotMatch(opts, /Sosiologi/);
-  assert.match(opts, /Matematika/, 'pelajaran biasa tetap tampil');
-});
-
-test('Izin per pelajaran hanya membuka pelajaran yang diberikan', () => {
-  const { ctx, pane } = kurikulumCtx({ admin: false, akses: ['Psikologi'] });
-  ctx.pKurikulum();
+test('Izin per pelajaran hanya membuka yang diberikan', () => {
+  const ctx = specialCtx({ admin: false, akses: ['Psikologi'] });
   assert.equal(ctx.rbCanSpecial('Psikologi'), true);
   assert.equal(ctx.rbCanSpecial('Sosiologi'), false);
   const opts = ctx.mapelOptions();
   assert.match(opts, /Psikologi/);
   assert.doesNotMatch(opts, /Sosiologi/);
-  assert.match(pane.innerHTML, /izin aktif/);
-  assert.match(pane.innerHTML, /terkunci/);
 });
 
 test('Akses "semua" membuka kedua pelajaran spesial', () => {
-  const { ctx } = kurikulumCtx({ admin: false, akses: ['semua'] });
+  const ctx = specialCtx({ admin: false, akses: ['semua'] });
   assert.deepEqual(ctx.rbSpecialAll(), ['Psikologi', 'Sosiologi']);
 });
 
 test('rbSubStart menerima topik ter-encode dan membuka latihan', () => {
-  const { ctx } = kurikulumCtx({});
+  const ctx = specialCtx({});
   const sub = 'pecahan & desimal';
   ctx.rbSubStart(encodeURIComponent(sub), 'latihan');
   assert.equal(ctx.S.sub, sub);
   assert.equal(ctx.S.tab, 'latihan');
+});
+
+test('Pelajaran spesial memakai ilmu sendiri, bukan kurikulum sekolah', () => {
+  const gen = extractFn(INDEX, 'genBase');
+  assert.match(gen, /PELAJARAN SPESIAL/);
+  assert.match(gen, /kehidupan sehari-hari/);
+  assert.match(gen, /bukan kurikulum sekolah/);
 });
