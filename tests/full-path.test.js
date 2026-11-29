@@ -262,6 +262,52 @@ test('Tutor lintas bidang: web + Wikipedia + YouTube, Gemini/Groq mati dilewati 
   }
 });
 
+test('Tutor pelajaran spesial (Psikologi & Sosiologi): 200, bukan 400, tanpa jenjang', async () => {
+  const saved = { fetch: global.fetch, env: { ...process.env } };
+  const providerEnv = ['GEMINI', 'GROQ', 'CEREBRAS', 'NVIDIA', 'ZAI', 'MISTRAL', 'GITHUB', 'CLOUDFLARE', 'OPENROUTER', 'SAMBANOVA', 'COHERE', 'SERPER', 'TAVILY', 'BRAVE', 'EXA', 'JINA'];
+  providerEnv.forEach(p => {
+    for (let i = 0; i <= 5; i++) delete process.env[p + '_API_KEY' + (i ? '_' + i : '')];
+    delete process.env[p + '_API_KEYS']; delete process.env[p + '_MODELS'];
+  });
+  process.env.CEREBRAS_API_KEY_1 = 'test-cerebras';
+  process.env.CEREBRAS_MODELS = 'gpt-oss-120b';
+  T.resetProviderState();
+
+  const seen = [];
+  global.fetch = async (url, opts) => {
+    const u = String(url);
+    const body = (() => { try { return JSON.parse((opts && opts.body) || '{}'); } catch (e) { return {}; } })();
+    if (/api\.cerebras\.ai/.test(u)) {
+      const sys = String((body.messages && body.messages[0] && body.messages[0].content) || '');
+      seen.push(sys);
+      let text = 'Pengondisian klasik memasangkan stimulus netral dengan stimulus yang memicu respons; pengondisian operan mengubah perilaku lewat konsekuensinya.';
+      if (/perutean pertanyaan/.test(sys)) text = JSON.stringify({ on_topic: true, kind: 'concept', needs_search: false, lang: 'id', standalone: 'beda pengondisian klasik dan operan', queries: [], countries: [], market: false });
+      if (/pemeriksa fakta/.test(sys)) text = JSON.stringify({ verdict: 'ok', issues: [], final: '' });
+      return new Response(JSON.stringify({ choices: [{ message: { content: text } }] }), { status: 200, headers: { 'content-type': 'application/json' } });
+    }
+    return new Response('{}', { status: 404, headers: { 'content-type': 'application/json' } });
+  };
+  try {
+    for (const mapel of ['Psikologi', 'Sosiologi']) {
+      seen.length = 0;
+      const res = await call(T.tutorHandler, {
+        mapel, mode: 'chat', verify: true,
+        messages: [{ role: 'user', content: 'Jelaskan beda pengondisian klasik dan operan.' }]
+      });
+      assert.equal(res.statusCode, 200, mapel + ' → ' + JSON.stringify(res.body));
+      assert.ok(String(res.body.text || '').length > 40, mapel + ' harus punya jawaban');
+      const tutorSys = seen.find(s => /TINGKAT PENJELASAN/.test(s));
+      assert.ok(tutorSys, mapel + ' harus mengirim prompt tutor');
+      assert.match(tutorSys, /TINGKAT PENJELASAN: pembelajar umum/);
+      assert.doesNotMatch(tutorSys, /TINGKAT PENJELASAN: (SD|SMP|SMA|SMK|Kuliah)/);
+    }
+  } finally {
+    global.fetch = saved.fetch;
+    for (const k of Object.keys(process.env)) if (!(k in saved.env)) delete process.env[k];
+    Object.keys(saved.env).forEach(k => { process.env[k] = saved.env[k]; });
+  }
+});
+
 test('News: fokus CPI memakai kalender, FRED, wire, YouTube, dan 8 panelis mock', async () => {
   const savedFetch = global.fetch;
   global.fetch = async () => { throw new Error('mock news network'); };

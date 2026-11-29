@@ -32,8 +32,12 @@ test('Tab utama memakai latar solid agar header tidak tembus saat menggulir', ()
 });
 
 test('Panel musik diperkecil tidak memburamkan atau menghalangi halaman', () => {
-  assert.match(CSS35, /\.rbm\.min \.rbm-scrim\{display:none/);
-  assert.match(CSS35, /\.rbm\.min\{z-index:/);
+  /* panel digeser keluar layar (tetap dirender agar audio jalan) dan bilah mini
+     berdiri sendiri di luar overlay */
+  assert.doesNotMatch(CSS35, /html\.rbm-mini-on \.rbm-scrim/);
+  assert.match(CSS35, /html\.rbm-mini-on body\{padding-bottom:/);
+  assert.match(CSS35, /\.rbm-mini\{[^}]*position:fixed/s);
+  assert.match(CSS35, /\.rbm\.min\{[^}]*transform:translateX/s);
 });
 
 test('Tab Bahasa tidak lagi punya baris tombol ganda', () => {
