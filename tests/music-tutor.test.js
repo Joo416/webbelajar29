@@ -49,6 +49,24 @@ test('Musik diperkecil: panel keluar layar tanpa display:none, bilah mini terpis
   assert.match(MUSIC, /aria-hidden', 'true'/);
 });
 
+test('Musik diperkecil tidak merebut pintasan keyboard halaman', () => {
+  /* Panel dikecilkan tetap berkelas .on agar iframe hidup; tanpa penjaga,
+     Esc/Spasi menutup atau menjeda musik saat pengguna menekan Esc di halaman. */
+  assert.match(MUSIC, /classList\.contains\('on'\) \|\| RBM\.minimized\) return;/);
+  const closeFn = MUSIC.slice(MUSIC.indexOf('function close()'), MUSIC.indexOf('function close()') + 400);
+  assert.match(closeFn, /document\.title = 'Ruang Belajar'/, 'judul tab kembali normal saat musik ditutup');
+});
+
+test('Posisi lagu terlihat di bilah geser (bukan selalu penuh)', () => {
+  assert.match(MUSIC, /function paintSeek\(pct\)/);
+  assert.match(MUSIC, /setProperty\('--rbm-p'/);
+  assert.match(CSS35, /var\(--rbm-p,0%\)/);
+});
+
+test('Tombol putar tidak diam saat pemutar siap tetapi belum ada video', () => {
+  assert.match(MUSIC, /pState\(\) === -1/);
+});
+
 test('Ikon putar/jeda mengikuti keadaan pemutar, bukan tebakan', () => {
   assert.match(MUSIC, /st === 1 \|\| st === 3/, 'buffering tetap dihitung sedang berjalan');
   assert.match(MUSIC, /syncPlaying\(\);/);
