@@ -737,7 +737,8 @@ html.rbm-open .tabs{visibility:hidden;pointer-events:none}
   background:radial-gradient(circle at 32% 28%,var(--accent),var(--accent2) 62%,#241a12 100%);
   color:#1b1208;font-size:1.15rem;font-weight:800;box-shadow:0 8px 22px -12px rgba(0,0,0,.9)
 }
-.rbm-disc::after{content:"";position:absolute;inset:16px;border-radius:50%;background:var(--card);opacity:.92}
+.rbm-disc::after{content:"";position:absolute;inset:16px;border-radius:50%;opacity:.92;
+  background:conic-gradient(from 0deg,rgba(255,255,255,.16),transparent 42%,rgba(255,255,255,.1) 60%,transparent 82%),var(--card)}
 .rbm-disc span{position:relative;z-index:2}
 .rbm-disc i{position:absolute;bottom:-3px;width:3px;height:8px;border-radius:2px;background:var(--accent);opacity:0;left:calc(50% - 8px)}
 .rbm-disc i:nth-child(2){left:calc(50% - 2px);height:12px}
@@ -887,7 +888,10 @@ html.rbm-mini-on body{padding-bottom:92px}
   height:18px!important;min-height:0!important;width:100%;margin:0;cursor:pointer;
   accent-color:var(--accent)
 }
-.rbm input[type=range]::-webkit-slider-runnable-track{height:5px;border-radius:999px;background:linear-gradient(90deg,var(--accent),var(--accent2))}
+.rbm input[type=range]::-webkit-slider-runnable-track{height:5px;border-radius:999px;
+  background:linear-gradient(90deg,var(--accent) 0 var(--rbm-p,0%),var(--line2) var(--rbm-p,0%) 100%)}
+.rbm input[type=range]::-moz-range-track{height:5px;border-radius:999px;background:var(--line2)}
+.rbm input[type=range]::-moz-range-progress{height:5px;border-radius:999px;background:var(--accent)}
 .rbm input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;margin-top:-4.5px;border-radius:50%;background:#fff;border:2px solid var(--accent);box-shadow:0 2px 6px rgba(0,0,0,.4)}
 .rbm #rbm-vol::-webkit-slider-runnable-track{background:var(--line2)}
 .rbm .rbm-find input{
@@ -904,7 +908,7 @@ html.rbm-mini-on body{padding-bottom:92px}
   html.rbm-open .tabs{display:none}
 }
 @media(prefers-reduced-motion:reduce){
-  .rbm-win,.rbm-scrim,.rbm-disc.spin i{animation:none}
+  .rbm-win,.rbm-scrim,.rbm-disc.spin i,.rbm-disc.spin::after{animation:none}
 }
 @media(max-width:420px){.rbm-mini{left:8px;right:8px;width:auto}.rbm-eq{display:none}}
 
@@ -965,6 +969,10 @@ details.rb-accordion summary{font-weight:720}
 @keyframes rbmAura{from{transform:translate3d(-4%,0,0) scale(1)}to{transform:translate3d(6%,3%,0) scale(1.08)}}
 .rbm.playing .rbm-frame{box-shadow:0 0 0 1px var(--accent) inset,0 12px 30px rgba(0,0,0,.35)}
 .rbm-viz i{border-radius:3px 3px 1px 1px;background:linear-gradient(180deg,var(--accent2),var(--accent))}
+/* animasi lagu: bar bergerak halus + piringan berputar pelan saat diputar */
+.rbm.playing .rbm-viz{opacity:.9}
+.rbm-disc.spin::after{animation:rbmVinyl 8s linear infinite}
+@keyframes rbmVinyl{to{transform:rotate(360deg)}}
 .rbm .rbm-item{transition:transform .16s ease,background .16s ease,border-color .16s ease}
 .rbm .rbm-item:hover,.rbm .rbm-item:focus-within{transform:translateY(-1px)}
 .rbm .rbm-item.on{border-color:var(--accent);background:var(--accent-soft)}
@@ -1025,4 +1033,46 @@ html.rbm-mini-on body{padding-bottom:calc(96px + env(safe-area-inset-bottom,0px)
 @media(min-width:1100px){
   #app{max-width:1080px;margin:0 auto}
   .card{padding:20px 22px}
+}
+
+/* ==========================================================================
+   PEMUTAR MUSIK v37 — bilah mini lebih ringkas, tenang, dan tetap berbunyi
+   saat jendela browser dikecilkan atau tab ditinggal.
+   ========================================================================== */
+.rbm-mini{
+  position:fixed;right:14px;bottom:14px;z-index:74;
+  width:min(306px,calc(100vw - 20px));
+  padding:9px 9px 8px;gap:9px;border-radius:16px;
+  border:1px solid var(--line);
+  background:var(--card);
+  background:color-mix(in srgb,var(--card) 92%,transparent);
+  backdrop-filter:blur(16px) saturate(1.15);
+  box-shadow:0 10px 26px -16px rgba(0,0,0,.6);
+  pointer-events:auto;
+  transition:opacity .45s ease,transform .35s ease,box-shadow .3s ease
+}
+.rbm-mini.idle{opacity:.55;transform:translateY(3px) scale(.985)}
+.rbm-mini:hover,.rbm-mini:focus-within{opacity:1;transform:none}
+/* garis progres tipis di tepi atas: tahu di mana lagu tanpa membuka panel */
+.rbm-mini-bar{position:absolute;left:9px;right:9px;top:0;height:2px;border-radius:2px;
+  background:var(--line);overflow:hidden;pointer-events:none}
+.rbm-mini-bar i{display:block;height:100%;width:0;border-radius:2px;
+  background:linear-gradient(90deg,var(--accent2),var(--accent));transition:width .8s linear}
+.rbm-mini img{width:38px;height:38px;border-radius:10px}
+.rbm-mini-txt b{font-size:.76rem;font-weight:720;letter-spacing:-.01em}
+.rbm-mini-txt span{font-size:.62rem}
+.rbm-mini .rbm-btn.main{width:38px;height:38px;border-radius:999px;font-size:.95rem;box-shadow:none}
+.rbm-mini .rbm-btn.tiny{min-width:32px;min-height:32px;background:transparent;
+  border-color:transparent;color:var(--mut)}
+.rbm-mini .rbm-btn.tiny:hover{background:var(--field);color:var(--tx);border-color:var(--line)}
+.rbm-mini .rbm-eq{height:13px;opacity:.75}
+html.rbm-mini-on body{padding-bottom:calc(84px + env(safe-area-inset-bottom,0px))}
+@media(max-width:420px){
+  .rbm-mini{left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom,0px));width:auto}
+  .rbm-mini img{width:34px;height:34px}
+  .rbm-mini .rbm-btn.tiny.fav{display:none}
+}
+@media(prefers-reduced-motion:reduce){
+  .rbm-mini,.rbm-mini-bar i{transition:none}
+  .rbm-mini.idle{opacity:.7;transform:none}
 }

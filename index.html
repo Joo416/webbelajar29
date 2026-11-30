@@ -515,8 +515,11 @@ async function explainAll(){const ids=Object.keys(RV).filter(i=>!RV[i].x.aiw).sl
 
 /* ---- mesin kuis dengan semua jenis soal ---- */
 function saveProg(){try{localStorage.setItem(progKey(),JSON.stringify({qs:S.qs,i:S.i,sel:S.sel,dn:S.dn,sc:S.sc,flag:S.flag,exam:S.exam,left:S.left,mapel:S.mapel,sec:S.sec,retry:S.retry}))}catch(e){}}
-function resume(){try{const p=JSON.parse(localStorage.getItem(progKey()));Object.assign(S,p);S.dn=S.dn||[];S.sc=S.sc||[];startTimer();show()}catch(e){clearProg();home()}}
-function retry(){const w=S.wrong.map(({pick,sc,aiw,...q})=>q);clearInterval(S.tm);initRun(shuffle(w),false,true)}
+function resume(){try{const p=JSON.parse(localStorage.getItem(progKey()));if(!p||!Array.isArray(p.qs)||!p.qs.length)throw new Error('kosong');Object.assign(S,p);
+  /* simpanan lama bisa belum punya sel/flag/left; tanpa ini show() error */
+  S.sel=Array.isArray(S.sel)?S.sel:Array(S.qs.length).fill(null);S.dn=S.dn||[];S.sc=S.sc||[];S.flag=S.flag||[];
+  S.i=Math.max(0,Math.min(+S.i||0,S.qs.length-1));S.left=isFinite(S.left)?S.left:0;startTimer();show()}catch(e){clearProg();home()}}
+function retry(){const w=(S.wrong||[]).map(({pick,sc,aiw,...q})=>q);if(!w.length)return alert('Tidak ada soal salah yang bisa diulang.');clearInterval(S.tm);initRun(shuffle(w),false,true)}
 function pick(k){const i=S.i;if(!S.exam&&S.dn[i])return;S.sel[i]=k;if(!S.exam)S.dn[i]=true;show()}
 function tog(k){const i=S.i;if(!S.exam&&S.dn[i])return;const a=S.sel[i]||[];S.sel[i]=a.includes(k)?a.filter(v=>v!==k):[...a,k];show()}
 // ✏️ [TEKS BISA DIUBAH] 🎯 TKA & Sekolah → Latihan & riwayat — fungsi lockMulti(): tulisan yang tampil di web ada di dalam fungsi ini (di antara tanda > < atau di dalam tanda kutip).
@@ -796,7 +799,8 @@ const nfmt=(v,u='',s=false)=>v==null?'n/a':(s&&v>0?'+':'')+v+u;
 const fmtMd=t=>esc(t).replace(/^#{1,3}\s*(.+)$/gm,'<div style="font-weight:800;color:var(--b);margin-top:14px">$1</div>').replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/^[-*]\s+/gm,'• ').replace(/\n/g,'<br>');
 // ✏️ [TEKS BISA DIUBAH] 📰 Trading → News — fungsi saveNews(): tulisan yang tampil di web ada di dalam fungsi ini (di antara tanda > < atau di dalam tanda kutip).
 async function saveNews(){
-  const c=JSON.parse(localStorage.getItem('news_'+NEWSF)||'null');if(!c||!c.analysis)return;
+  let c=null;try{c=JSON.parse(localStorage.getItem('news_'+NEWSF)||'null')}catch(e){}
+  if(!c||!c.analysis){alert('Analisis belum tersedia. Muat ulang news, tunggu analisis selesai, lalu simpan lagi.');return}
   await db.collection('catatan').add({uid:user.uid,teks:`[News ${NEWSF.toUpperCase()} • ${new Date(c.fetchedAt).toLocaleString('id-ID')}]\n${c.analysis}`,jenis:'news',waktu:firebase.firestore.FieldValue.serverTimestamp()});
   alert('Analisis disimpan ke Catatan news (tab Jurnal).');
 }
@@ -874,7 +878,8 @@ function renderProBase(j,stale){
 }
 // ✏️ [TEKS BISA DIUBAH] 🧠 Trading → Analisis (kartu data & hasil) — fungsi savePro(): tulisan yang tampil di web ada di dalam fungsi ini (di antara tanda > < atau di dalam tanda kutip).
 async function savePro(){
-  const c=JSON.parse(localStorage.getItem('pro_last')||'null');if(!c||!c.pro)return;const p=c.pro;
+  let c=null;try{c=JSON.parse(localStorage.getItem('pro_last')||'null')}catch(e){}
+  if(!c||!c.pro){alert('Ringkasan analisis belum tersedia. Jalankan analisis dulu, lalu simpan.');return}const p=c.pro;
   const txt=`[Analisis Pro • ${new Date(c.fetchedAt).toLocaleString('id-ID')} • ${c.horizon}]\nUSD: ${p.usd_bias} — ${p.usd_reason}\n${p.summary}\n`+p.pairs.map(x=>`• ${x.pair}: ${x.bias} (${x.confidence}) — ${x.thesis}`).join('\n');
   await db.collection('catatan').add({uid:user.uid,teks:txt,jenis:'news',waktu:firebase.firestore.FieldValue.serverTimestamp()});alert('Ringkasan disimpan ke Catatan news (tab Jurnal).');
 }
@@ -991,7 +996,7 @@ function randTopic(){
   $('gt').value=t;
 }
 /* ---- LATIHAN ---- */
-function initRun(qs,ex,rt){if(!rt)seenAdd(qs);Object.assign(S,{qs,i:0,sel:Array(qs.length).fill(null),dn:[],sc:[],flag:[],exam:ex,retry:rt,left:Math.ceil(qs.length*(qs.some(q=>q.tipe==='essay')?180:90))});startTimer();show()}
+function initRun(qs,ex,rt){if(!rt)seenAdd(qs);Object.assign(S,{finishing:false,qs,i:0,sel:Array(qs.length).fill(null),dn:[],sc:[],flag:[],exam:ex,retry:rt,left:Math.ceil(qs.length*(qs.some(q=>q.tipe==='essay')?180:90))});startTimer();show()}
 // ✏️ [TEKS BISA DIUBAH] 🎯 TKA & Sekolah → Latihan & riwayat — fungsi pLatihan(): tulisan yang tampil di web ada di dalam fungsi ini (di antara tanda > < atau di dalam tanda kutip).
 /* Kurikulum real-time ringkas di tab Belajar (memakai cache 12 jam yang sama dengan Buat Soal). */
 function kurLatLevel(){
@@ -1046,9 +1051,9 @@ function topicSearch(q){
 
 function pLatihan(){
   if(rbSpecialLocked(S.mapel)){$('pane').innerHTML=rbLockCard(S.mapel);return}
-  let pr=null;try{pr=JSON.parse(localStorage.getItem(progKey()))}catch(e){}
+  let pr=null;try{pr=JSON.parse(localStorage.getItem(progKey()));if(!pr||!Array.isArray(pr.qs)||!pr.qs.length)pr=null}catch(e){pr=null}
   const lvs=lvOptions();
-  $('pane').innerHTML=`${pr&&pr.qs?`<div class="card"><h3>🎯 Latihan belum selesai</h3><div class="mut small">${esc(pr.mapel)} • ${pr.sel.filter(v=>v!=null&&v!==''&&!(Array.isArray(v)&&!v.length)).length}/${pr.qs.length} terjawab</div><div class="row"><button class="btn full" onclick="resume()">Lanjutkan</button><button class="btn alt full" onclick="clearProg();pLatihan()">Buang</button></div></div>`:''}
+  $('pane').innerHTML=`${pr?`<div class="card"><h3>🎯 Latihan belum selesai</h3><div class="mut small">${esc(pr.mapel)} • ${(pr.sel||[]).filter(v=>v!=null&&v!==''&&!(Array.isArray(v)&&!v.length)).length}/${pr.qs.length} terjawab</div><div class="row"><button class="btn full" onclick="resume()">Lanjutkan</button><button class="btn alt full" onclick="clearProg();pLatihan()">Buang</button></div></div>`:''}
     <div class="card" style="border-left:3px solid var(--accent)"><div class="rb-between"><b>Baru di sini?</b><button class="x" onclick="S.tab='panduan';home()">📖 Baca panduan 2 menit</button></div><div class="mut small" style="margin-top:4px">Panduan berurutan dari memilih pelajaran sampai membaca hasil dan naik peringkat.</div></div>
     <div class="card"><h3>Mulai latihan: ${esc(S.mapel)}</h3>
     ${isUmum()?'':`<label>Subtopik (opsional)</label><input id="sub" placeholder="kosong = semua" value="${esc(S.sub||'')}">
@@ -2405,8 +2410,12 @@ function home(){
 
 /* ---------- sambungkan ke mesin yang sudah ada ---------- */
 async function finish(){
+  /* timer dan tombol "Kumpulkan" bisa memanggil finish hampir bersamaan;
+     tanpa penjaga, satu sesi tercatat dua kali di riwayat. */
+  if(S.finishing)return;
+  S.finishing=true;
   const base=window.__v20&&window.__v20.finish;
-  if(typeof base!=='function'||base===finish)return;
+  if(typeof base!=='function'||base===finish){S.finishing=false;return;}
   const r=await base.apply(this,arguments);
   try{
     const ok=+(S.score||0),tot=(S.qs||[]).length||0;
@@ -2763,14 +2772,14 @@ input,select,textarea{background:var(--field)}
 <script src="bahasa.js?v=20261130c"></script>
 <script src="rb-core.js?v=20261130f"></script>
 <script src="rb-content.js?v=20261122h"></script>
-<script src="rb-ui.js?v=20261129b"></script>
+<script src="rb-ui.js?v=20261130h"></script>
 <script src="rb-alch.js?v=20261122h"></script>
 <script src="rb-alch-live.js?v=20261122h"></script>
 <script src="rb-v33.js?v=20261121a"></script>
 <script src="rb-xau.js?v=20261128g"></script>
 <script src="rb-admin.js?v=20261130f"></script>
 <script src="rb-fav.js?v=20261130c"></script>
-<script src="rb-music.js?v=20261130f"></script>
-<link rel="stylesheet" href="rb-v35.css?v=20261130f">
+<script src="rb-music.js?v=20261130h"></script>
+<link rel="stylesheet" href="rb-v35.css?v=20261130h">
 </body>
 </html>

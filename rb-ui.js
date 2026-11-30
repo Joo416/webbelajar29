@@ -121,7 +121,7 @@ document.head.insertAdjacentHTML('beforeend', '<style id="rb27css">'
 /* ---------- markup drawer ---------- */
 document.body.insertAdjacentHTML('beforeend',
   '<div id="rbScrim" class="rb-scrim" onclick="rbDrawer(false)"></div>'
-  + '<aside id="rbDrawer" class="rb-drawer" aria-hidden="true" aria-label="Menu akun dan tampilan">'
+  + '<aside id="rbDrawer" class="rb-drawer" aria-hidden="true" inert aria-label="Menu akun dan tampilan">'
   + '<div class="rb-dhead"><b>Menu</b><button type="button" class="x" onclick="rbDrawer(false)" aria-label="Tutup menu">Tutup</button></div>'
   + '<div class="rb-sec"><div class="rb-lab">Tampilan</div><div class="rb-theme">'
   + '<button type="button" data-rbtheme="light" onclick="rbThemeSet(\'light\')">☀️ Terang</button>'
@@ -222,7 +222,7 @@ var RB_GUIDE = [
 ];
 
 document.body.insertAdjacentHTML('beforeend',
-  '<div id="rbGuide" class="rb-guide" role="dialog" aria-modal="true" aria-label="Panduan pemakaian">'
+  '<div id="rbGuide" class="rb-guide" role="dialog" aria-modal="true" aria-hidden="true" inert aria-label="Panduan pemakaian">'
   + '<div class="rb-gbar"><b>🧭 Panduan pemakaian</b><button type="button" class="x" onclick="rbGuide(false)">Tutup</button></div>'
   + '<div class="rb-gwrap"><div class="rb-gtoc" id="rbGtoc"></div><div class="rb-gbody" id="rbGbody"></div></div>'
   + '</div>');
@@ -279,6 +279,9 @@ function rbDrawer(open) {
   d.classList.toggle('on', rbDrawerOpen);
   s.classList.toggle('on', rbDrawerOpen);
   d.setAttribute('aria-hidden', rbDrawerOpen ? 'false' : 'true');
+  /* Panel di luar layar masih bisa dijangkau Tab tanpa inert: fokus keyboard
+     "menghilang" ke tombol yang tidak terlihat. */
+  try { d.inert = !rbDrawerOpen; if (rbDrawerOpen) d.removeAttribute('inert'); else d.setAttribute('inert', ''); } catch (e) { }
   if (b) b.setAttribute('aria-expanded', rbDrawerOpen ? 'true' : 'false');
   if (rbDrawerOpen) {
     var a = document.getElementById('rbAcct');
@@ -294,9 +297,14 @@ function rbGuide(open) {
   if (!g) return;
   rbGuideOpen = !!open;
   g.classList.toggle('on', rbGuideOpen);
+  g.setAttribute('aria-hidden', rbGuideOpen ? 'false' : 'true');
+  try { g.inert = !rbGuideOpen; if (rbGuideOpen) g.removeAttribute('inert'); else g.setAttribute('inert', ''); } catch (e) { }
   if (rbGuideOpen) {
     rbDrawer(false);
     g.scrollTop = 0;
+    try { var c = g.querySelector('.rb-gbar .x'); if (c) c.focus({ preventScroll: true }); } catch (e) { }
+  } else {
+    try { var mb = document.getElementById('rbMenuBtn'); if (mb) mb.focus({ preventScroll: true }); } catch (e) { }
   }
   rbLockScroll();
 }
