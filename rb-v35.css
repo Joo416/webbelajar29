@@ -935,3 +935,94 @@ details.rb-accordion summary{font-weight:720}
   .card{border-radius:16px;padding:14px}
   .btn{min-height:46px}
 }
+
+/* ==========================================================================
+   PENYEMPURNAAN TAMPILAN v36 — kartu izin, musik, dan respons per perangkat
+   ========================================================================== */
+
+/* ---- kartu "pelajaran terkunci" (pelajaran spesial tanpa izin admin) ---- */
+.rb-lock{border:1px dashed var(--accent);background:linear-gradient(180deg,var(--accent-soft),transparent 70%)}
+.rb-lock-ic{width:46px;height:46px;border-radius:14px;display:grid;place-items:center;font-size:1.4rem;
+  background:var(--field);border:1px solid var(--line);margin-bottom:10px}
+.rb-lock h3{margin:0 0 6px}
+.rb-lock-steps{margin-top:12px;display:grid;gap:8px}
+.rb-lock-steps .item{display:flex;justify-content:space-between;gap:12px;align-items:center;
+  padding:10px 12px;border-radius:12px;background:var(--field);border:1px solid var(--line);font-size:.8rem}
+.rb-lock-steps .item b{font-weight:750;white-space:nowrap}
+
+/* ---- musik: tampilan lebih hidup + animasi halus ---- */
+.rbm-win{
+  background:linear-gradient(165deg,var(--card) 0%,var(--card) 58%,var(--accent-soft) 100%);
+  box-shadow:0 26px 70px rgba(0,0,0,.45),0 0 0 1px var(--line) inset;
+  overflow:hidden
+}
+.rbm-win::before{
+  content:"";position:absolute;inset:-40% -30% auto;height:70%;pointer-events:none;
+  background:radial-gradient(circle at 30% 0%,var(--accent-soft),transparent 62%);
+  opacity:.55;transition:opacity .4s ease
+}
+.rbm.playing .rbm-win::before{opacity:.9;animation:rbmAura 7s ease-in-out infinite alternate}
+@keyframes rbmAura{from{transform:translate3d(-4%,0,0) scale(1)}to{transform:translate3d(6%,3%,0) scale(1.08)}}
+.rbm.playing .rbm-frame{box-shadow:0 0 0 1px var(--accent) inset,0 12px 30px rgba(0,0,0,.35)}
+.rbm-viz i{border-radius:3px 3px 1px 1px;background:linear-gradient(180deg,var(--accent2),var(--accent))}
+.rbm .rbm-item{transition:transform .16s ease,background .16s ease,border-color .16s ease}
+.rbm .rbm-item:hover,.rbm .rbm-item:focus-within{transform:translateY(-1px)}
+.rbm .rbm-item.on{border-color:var(--accent);background:var(--accent-soft)}
+.rbm .rbm-chips .x,.rbm .rbm-switch button{transition:transform .14s ease,background .14s ease}
+.rbm .rbm-chips .x:hover{transform:translateY(-1px)}
+.rbm-mini{
+  background:linear-gradient(135deg,var(--card),var(--field));
+  box-shadow:0 14px 34px rgba(0,0,0,.42),0 0 0 1px var(--line) inset;
+  backdrop-filter:blur(12px)
+}
+.rbm-mini.playing{box-shadow:0 14px 34px rgba(0,0,0,.42),0 0 0 1px var(--accent) inset}
+.rbm-mini img{transition:transform .3s ease}
+.rbm-mini.playing img{animation:rbmArtPulse 4.5s ease-in-out infinite}
+@keyframes rbmArtPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.05)}}
+.rbm-eq i{border-radius:2px;background:linear-gradient(180deg,var(--accent2),var(--accent))}
+.rbm-mini .rbm-btn.tiny{min-width:38px;min-height:38px}
+html.rbm-mini-on body{padding-bottom:calc(96px + env(safe-area-inset-bottom,0px))}
+@media(prefers-reduced-motion:reduce){
+  .rbm.playing .rbm-win::before,.rbm-mini.playing img,.rbm-mini.playing .rbm-eq i,.rbm.playing .rbm-viz i{animation:none!important}
+}
+
+/* ---- ponsel: panel musik jadi bottom sheet yang nyaman disentuh ---- */
+@media(max-width:640px){
+  .rbm-win{border-radius:20px 20px 0 0;left:0;right:0;bottom:0;width:100%;max-height:94vh;
+    padding-bottom:env(safe-area-inset-bottom,0px)}
+  .rbm-head{padding:12px 12px 10px}
+  .rbm-tools .rbm-ico{width:36px;height:36px}
+  .rbm-controls{gap:8px}
+  .rbm-btn{min-height:44px}
+  .rbm-list{max-height:36vh}
+  .rbm .rbm-seek,.rbm input[type=range]{height:26px!important}
+}
+@media(max-width:420px){
+  .rbm-mini{left:6px;right:6px;bottom:calc(6px + env(safe-area-inset-bottom,0px))}
+  .rbm-mini img{width:40px;height:28px}
+  .rbm-mini .rbm-btn.tiny{min-width:34px;min-height:34px}
+}
+
+/* ---- tata letak responsif seluruh aplikasi ---- */
+.tabs,.stabs{scrollbar-width:none;-ms-overflow-style:none;overflow-x:auto;scroll-snap-type:x proximity}
+.tabs::-webkit-scrollbar,.stabs::-webkit-scrollbar{display:none}
+.tabs button,.stabs button{scroll-snap-align:start;white-space:nowrap}
+.rb-table{display:block;overflow-x:auto;-webkit-overflow-scrolling:touch}
+#chat{contain:content}
+@media(max-width:640px){
+  #app{padding-left:10px;padding-right:10px}
+  .row{gap:8px}
+  .ad-row{align-items:flex-start}
+  .ad-acts{gap:6px}
+  .ad-act{min-height:34px}
+  .rb-chatbar{position:sticky;bottom:calc(4px + env(safe-area-inset-bottom,0px));z-index:3;
+    background:var(--card);border:1px solid var(--line);border-radius:14px;padding:8px}
+}
+@media(max-width:420px){
+  .rb-chatbar{flex-wrap:wrap}
+  .rb-chatbar .btn{width:100%}
+}
+@media(min-width:1100px){
+  #app{max-width:1080px;margin:0 auto}
+  .card{padding:20px 22px}
+}

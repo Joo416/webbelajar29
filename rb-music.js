@@ -284,6 +284,7 @@
       '<button type="button" class="rbm-btn tiny" onclick="rbMusicMin()" aria-label="Besarkan" title="Besarkan">⤢</button>';
     document.body.appendChild(mini);
     RBM.mini = mini;
+    mediaHandlers();
     applyLoopUI();
     applyShuffleUI();
 
@@ -452,6 +453,7 @@
     if (disc) disc.classList.toggle('spin', !!RBM.playing);
     if (RBM.panel) RBM.panel.classList.toggle('playing', !!RBM.playing);
     if (RBM.mini) RBM.mini.classList.toggle('playing', !!RBM.playing);
+    syncMediaSession();
   }
   /* Selaraskan ikon dengan keadaan pemutar yang sebenarnya (bukan tebakan). */
   function syncPlaying() {
@@ -466,6 +468,44 @@
     } catch (e) { }
   }
   function currentItem() { return RBM.queue[RBM.index] || null; }
+  /* ---------- Media Session: kontrol pemutar di notifikasi/OS ----------
+     Saat tab disembunyikan atau aplikasi lain dibuka, browser tetap boleh
+     memutar audio dan kontrol putar/jeda/berikutnya muncul di panel media
+     perangkat. (Audio tidak mungkin bertahan setelah browser ditutup penuh —
+     itu batasan semua tab web.) */
+  function syncMediaSession() {
+    try {
+      if (!('mediaSession' in navigator)) return;
+      var cur = currentItem() || {}, d = {};
+      try { d = (RBM.player && RBM.player.getVideoData && RBM.player.getVideoData()) || {}; } catch (e) { }
+      var title = d.title || cur.title || store('lastTitle') || '', id = cur.id || store('lastId') || '';
+      if (!title) return;
+      var artist = d.author || cur.channel || 'Ruang Belajar';
+      if (window.MediaMetadata) {
+        navigator.mediaSession.metadata = new window.MediaMetadata({
+          title: title, artist: artist, album: 'Ruang Belajar',
+          artwork: id ? [{ src: 'https://i.ytimg.com/vi/' + id + '/mqdefault.jpg', sizes: '320x180', type: 'image/jpeg' }] : []
+        });
+      }
+      navigator.mediaSession.playbackState = RBM.playing ? 'playing' : 'paused';
+    } catch (e) { }
+  }
+  function mediaSeek(by) {
+    try { if (RBM.player) RBM.player.seekTo(Math.max(0, (RBM.player.getCurrentTime() || 0) + by), true); } catch (e) { }
+  }
+  function mediaHandlers() {
+    try {
+      if (!('mediaSession' in navigator)) return;
+      var ms = navigator.mediaSession, set = function (a, fn) { try { ms.setActionHandler(a, fn); } catch (e) { } };
+      set('play', function () { if (!RBM.playing) window.rbMusicToggle(); });
+      set('pause', function () { if (RBM.playing) window.rbMusicToggle(); });
+      set('previoustrack', function () { window.rbMusicPrev(); });
+      set('nexttrack', function () { window.rbMusicNext(); });
+      set('seekbackward', function () { mediaSeek(-10); });
+      set('seekforward', function () { mediaSeek(10); });
+      set('stop', function () { close(); });
+    } catch (e) { }
+  }
   function syncMeta() {
     if (!RBM.player || !RBM.player.getVideoData) return;
     var d = RBM.player.getVideoData() || {};
@@ -481,6 +521,7 @@
     document.title = RBM.playing ? t + ' · Ruang Belajar' : 'Ruang Belajar';
     paintQueueCount();
     paintFav();
+    syncMediaSession();
   }
   function fmtTime(s) {
     s = Math.max(0, Math.floor(Number(s) || 0));
@@ -563,6 +604,7 @@
     RBM.panel.classList.remove('min');
     RBM.panel.setAttribute('aria-modal', 'true');
     RBM.panel.removeAttribute('aria-hidden');
+    try { RBM.panel.inert = false; RBM.panel.removeAttribute('inert'); } catch (e) { }
     if (RBM.mini) RBM.mini.classList.remove('on');
     RBM.minimized = false;
     document.documentElement.classList.remove('rbm-mini-on');
@@ -586,6 +628,7 @@
     paintPlay();
     RBM.panel.classList.remove('on', 'min');
     RBM.panel.removeAttribute('aria-hidden');
+    try { RBM.panel.inert = false; RBM.panel.removeAttribute('inert'); } catch (e) { }
     if (RBM.mini) RBM.mini.classList.remove('on');
     document.documentElement.classList.remove('rbm-mini-on');
     RBM.minimized = false;
@@ -689,6 +732,10 @@
       /* lepaskan fokus dari panel sebelum disembunyikan dari pembaca layar */
       try { if (document.activeElement && RBM.panel.contains(document.activeElement)) document.activeElement.blur(); } catch (e) { }
       RBM.panel.setAttribute('aria-hidden', 'true');
+      /* inert: tombol di panel yang digeser keluar layar tidak lagi bisa
+         dijangkau Tab maupun pembaca layar. Atribut ini tidak menghentikan
+         audio (berbeda dari display:none). */
+      try { RBM.panel.inert = true; RBM.panel.setAttribute('inert', ''); } catch (e) { }
       if (RBM.mini) RBM.mini.classList.add('on');
       document.documentElement.classList.add('rbm-mini-on');
       document.documentElement.classList.remove('rbm-open');
@@ -703,6 +750,7 @@
       RBM.panel.classList.remove('min');
       RBM.panel.setAttribute('aria-modal', 'true');
       RBM.panel.removeAttribute('aria-hidden');
+      try { RBM.panel.inert = false; RBM.panel.removeAttribute('inert'); } catch (e) { }
       document.documentElement.classList.add('rbm-open');
       document.body.classList.add('rbm-open');
       syncPlaying();

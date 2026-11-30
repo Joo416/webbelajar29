@@ -136,10 +136,14 @@ html[data-theme=light] .rb-day.l4{background:rgba(79,95,232,.34)}
 @media(max-width:640px){#chat{max-height:46vh}}
 .msg{max-width:100%;overflow-wrap:anywhere}
 .msg.assistant table{display:block;overflow-x:auto}
-.rb-chatbar{display:flex;gap:8px;margin-top:12px;align-items:stretch}
-.rb-chatbar input{flex:1 1 auto;min-width:0}
-.rb-chatbar .btn{flex:0 0 auto;min-height:46px}
-@media(max-width:420px){.rb-chatbar .btn{padding:10px 14px}}
+.rb-chatbar{display:flex;gap:8px;margin-top:12px;align-items:flex-end}
+.rb-chatbar input,.rb-chatbar textarea{flex:1 1 auto;min-width:0}
+/* Kolom tanya tumbuh ke bawah mengikuti isi (maks 40% tinggi layar), jadi teks
+   panjang bisa dibaca utuh tanpa menggeser ke samping. */
+.rb-chatbar textarea{resize:none;overflow-y:hidden;line-height:1.5;min-height:46px;max-height:40vh;padding:12px 14px!important;display:block;white-space:pre-wrap}
+.rb-chatbar .btn{flex:0 0 auto;min-height:46px;align-self:flex-end}
+.rb-chatbar .rb-cichint{font-size:.68rem;color:var(--mut);margin-top:6px}
+@media(max-width:420px){.rb-chatbar .btn{padding:10px 14px}.rb-chatbar textarea{max-height:34vh}}
 .rb-suggest{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 .rb-suggest button{text-align:left;max-width:100%}
 .rb-ai-note{font-size:.74rem;color:var(--mut);margin-top:8px;line-height:1.55}
@@ -337,8 +341,8 @@ function homeBase() {
     return pane();
   }
   if (S.mapel === 'Trading') S.mapel = (MAPEL.sekolah && MAPEL.sekolah[0]) || 'Bahasa Indonesia';
-  /* Pelajaran spesial hanya untuk admin / akun yang diizinkan admin. */
-  if (typeof rbCanSpecial === 'function' && !rbCanSpecial(S.mapel)) S.mapel = (MAPEL.sekolah && MAPEL.sekolah[0]) || 'Bahasa Indonesia';
+  /* Pelajaran spesial tanpa izin tetap bisa dipilih; setiap tab menampilkan
+     kartu izin (rbLockCard) alih-alih memindahkan pelajaran diam-diam. */
   if (['panduan', 'latihan', 'tryout', 'tutor', 'buat', 'bank'].indexOf(S.tab) < 0) S.tab = 'latihan';
   const T = [['panduan', '📖 Panduan'], ['latihan', '🎯 Latihan'], ['tryout', '📝 Tryout'], ['tutor', '💬 Tutor'], ['buat', '✨ Buat Soal'], ['bank', '🗂️ Bank Soal']];
   $('app').innerHTML = '<div class="card v21-pick"><label style="margin-top:0">Pelajaran / topik</label>'
@@ -927,11 +931,20 @@ async function tutorCall18(mapel, messages, o) {
   }
   return j;
 }
+/* Tinggi kolom tanya mengikuti isi (auto-grow). */
+function rbChatGrow(el) {
+  if (!el) return;
+  el.style.height = 'auto';
+  var max = Math.max(120, Math.round((window.innerHeight || 600) * 0.4));
+  el.style.height = Math.min(el.scrollHeight, max) + 'px';
+  el.style.overflowY = el.scrollHeight > max ? 'auto' : 'hidden';
+}
+function rbChatReset() { var el = $('ci'); if (el) { el.value = ''; el.style.height = ''; el.style.overflowY = 'hidden'; } }
 async function send() {
   const inp = $('ci');
   const v = ((inp || {}).value || '').trim();
   if (!v) return;
-  if (inp) inp.value = '';
+  if (inp) { inp.value = ''; inp.style.height = ''; inp.style.overflowY = 'hidden'; }
   const c = S.chat[S.mapel] = S.chat[S.mapel] || [];
   c.push({ role: 'user', content: v }, { role: 'assistant', content: '⏳ Menyiapkan jawaban untuk ' + S.mapel + '...' });
   drawChat();
@@ -995,6 +1008,7 @@ function drawChat() {
   box.scrollTop = 1e9;
 }
 async function pTutor() {
+  if (typeof rbSpecialLocked === 'function' && rbSpecialLocked(S.mapel)) { $('pane').innerHTML = rbLockCard(S.mapel); return; }
   const trade = S.sec === 'trading';
   const lv = (typeof tutorLevel18 === 'function' ? tutorLevel18() : 'Umum');
   const special = (typeof SPECIAL_MAPEL !== 'undefined' && SPECIAL_MAPEL.indexOf(S.mapel) >= 0);
@@ -1007,7 +1021,8 @@ async function pTutor() {
     + '<div class="rb-focus"><span class="chip"> Fokus: ' + rb26Safe(S.mapel) + '</span><span class="chip"> Materi + bank soal</span><span class="chip"> Server AI bila tersedia</span></div>'
     + '<div class="row">' + lvSel + verSel + '</div>'
     + '<div id="chat" style="margin-top:10px"></div>'
-    + '<div class="rb-chatbar"><input id="ci" placeholder="' + (trade ? 'Tanya konsep trading, sesi, atau strategi...' : 'Tanya materi, minta contoh, atau minta langkah penyelesaian...') + '" onkeydown="if(event.key===\'Enter\')send2()"><button class="btn" onclick="send2()">Kirim</button></div>'
+    + '<div class="rb-chatbar"><textarea id="ci" rows="1" spellcheck="true" aria-label="Tulis pertanyaan untuk tutor" placeholder="' + (trade ? 'Tanya konsep trading, sesi, atau strategi...' : 'Tanya materi, minta contoh, atau tempel teks panjang yang ingin dijelaskan...') + '" oninput="rbChatGrow(this)" onkeydown="if(event.key===\'Enter\'&&!event.shiftKey){event.preventDefault();send2()}"></textarea><button class="btn" onclick="send2()">Kirim</button></div>'
+    + '<div class="rb-cichint">Enter = kirim · Shift+Enter = baris baru · kolom memanjang ke bawah untuk teks panjang</div>'
     + '<div class="rb-suggest" style="margin-top:8px"><button class="x" type="button" onclick="rb26Quick(\'ringkas\')">✨ Ringkas materi</button><button class="x" type="button" onclick="rb26Quick(\'contoh\')"> Contoh soal</button><button class="x" type="button" onclick="rb26Quick(\'langkah\')">🧭 Langkah penyelesaian</button></div>'
     + alch
     + '<button class="btn alt full" style="margin-top:8px" onclick="S.chat[S.mapel]=[];drawChat();if(user)saveChat()">🗑️ Hapus percakapan</button>'

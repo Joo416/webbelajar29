@@ -78,6 +78,50 @@ async function adSpecialEmail() {
   }
 }
 
+/* ---------- permintaan izin pelajaran (dikirim pengguna dari kartu terkunci) ---------- */
+function rbAdPspCard() {
+  const L = AD.psp || [];
+  const pend = L.filter(function (x) { return x.status !== 'disetujui' && x.status !== 'ditolak'; });
+  if (AD.pspErr) return '<div class="card"><h3>Permintaan akses pelajaran</h3><div class="warn">Koleksi "izin_pelajaran" belum bisa dibaca ('
+    + esc(AD.pspErr) + '). Pasang aturan Firestore terbaru agar permintaan bisa disetujui.</div></div>';
+  return '<div class="card"><div class="rb-card-head"><h3>🔔 Permintaan akses pelajaran</h3>'
+    + '<span class="rb-pill">' + pend.length + ' menunggu</span></div>'
+    + (pend.length ? pend.map(function (x) {
+      const mapel = (Array.isArray(x.mapel) && x.mapel.length ? x.mapel : ['']).filter(function (m) { return SPECIAL_MAPEL.indexOf(m) >= 0; });
+      return '<div class="ad-req"><div class="ad-top"><div>'
+        + '<div class="ad-name">' + esc(x.email || x.id) + '</div>'
+        + '<div class="ad-mail">' + esc(mapel.join(', ') || '(tanpa pelajaran)') + (x.diminta ? ' · diajukan' : '') + '</div></div></div>'
+        + '<div class="ad-acts">' + mapel.map(function (m) {
+          return '<button class="ad-act ok" type="button" data-id="' + esc(x.id) + '" data-m="' + esc(m) + '" onclick="adPspApprove(this,\'disetujui\')">Setujui ' + esc(m) + '</button>';
+        }).join('')
+        + '<button class="ad-act danger" type="button" data-id="' + esc(x.id) + '" onclick="adPspApprove(this,\'ditolak\')">Tolak</button>'
+        + '</div></div>';
+    }).join('') : '<div class="ad-empty">Belum ada permintaan baru.</div>')
+    + '<div class="rb-note" style="margin-top:8px">Menyetujui sekaligus menambahkan pelajaran itu ke izin akun; pengguna tinggal memuat ulang halaman.</div></div>';
+}
+async function adPspApprove(el, st) {
+  const id = el && el.dataset ? el.dataset.id : '';
+  const m = el && el.dataset ? el.dataset.m : '';
+  if (!id) return;
+  try {
+    if (st === 'disetujui' && m) {
+      const ref = db.collection('pengguna').doc(id);
+      const snap = await ref.get();
+      const cur = (snap.exists && Array.isArray(snap.data().pelajaran)) ? snap.data().pelajaran.slice() : [];
+      if (cur.indexOf(m) < 0) cur.push(m);
+      await ref.set({ pelajaran: cur }, { merge: true });
+      const row = (AD.list || []).find(function (x) { return x.id === id; });
+      if (row) row.pelajaran = cur;
+    }
+    await db.collection('izin_pelajaran').doc(id).set({ status: st }, { merge: true });
+    const req = (AD.psp || []).find(function (x) { return x.id === id; });
+    if (req) req.status = st;
+    drawAdmin();
+  } catch (e) {
+    alert('Gagal menyimpan izin pelajaran: ' + ((e && e.message) || e) + '\nPastikan aturan Firestore terbaru sudah dipasang.');
+  }
+}
+
 function drawAdmin() {
   if (!S.admin) { $('app').innerHTML = '<div class="card">Halaman ini hanya untuk admin.</div>'; return; }
   const L = (AD.list || []), n = k => L.filter(x => x.status === k).length;
@@ -119,6 +163,7 @@ function drawAdmin() {
     + '<select id="adspec" aria-label="Pilih pelajaran">' + SPECIAL_MAPEL.map(function (m) { return '<option>' + esc(m) + '</option>'; }).join('') + '</select>'
     + '<button class="btn" type="button" onclick="adSpecialEmail()">Beri akses</button></div>'
     + '<div class="rb-note" style="margin-top:8px">Cabut akses lewat tombol di daftar pengguna (Beri/Cabut Psikologi atau Sosiologi).</div></div>'
+    + rbAdPspCard()
     + '<div class="card"><div class="rb-card-head"><h3>Alur kerja admin</h3></div>'
     + '<div class="item"><span>1. Setujui akun baru</span><b>Izinkan</b></div>'
     + '<div class="item"><span>2. Beri akses Trading bila perlu</span><b>Beri Trading</b></div>'

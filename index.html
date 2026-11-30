@@ -232,13 +232,47 @@ function rbKnownMapel(m){
 }
 /* Daftar mapel yang benar-benar boleh dibuka akun ini. Admin selalu boleh.
    `S.akses` diisi dari dokumen pengguna saat gate() berhasil. */
-function rbSpecialAll(){ return SPECIAL_MAPEL.filter(rbCanSpecial); }
+/* Pelajaran spesial SELALU tampil di daftar untuk semua akun; yang dibatasi
+   hanya aksesnya (tutor & buat soal). `S.akses` diisi dari dokumen pengguna
+   saat gate() berhasil, dan admin selalu boleh. */
+function rbSpecialAll(){ return SPECIAL_MAPEL.slice(); }
 function rbCanSpecial(m){
   if(SPECIAL_MAPEL.indexOf(m)<0)return true;
   if(S&&S.admin)return true;
   const a=(S&&S.akses)||[];
   try{if(a.indexOf(m)>=0||a.indexOf('semua')>=0)return true}catch(e){}
   return false;
+}
+function rbSpecialLocked(m){ return SPECIAL_MAPEL.indexOf(m)>=0 && !rbCanSpecial(m); }
+function rbPickMapel(m){ S.mapel=m; S.sub=''; home(); }
+async function rbRequestSpecial(m){
+  if(!user){alert('Masuk dulu, lalu ajukan izin.');return}
+  const mail=String(user.email||'').toLowerCase();
+  const box=$('rbLockMsg');
+  try{
+    const ref=db.collection('izin_pelajaran').doc(mail);
+    const snap=await ref.get();
+    const cur=snap.exists?snap.data():{};
+    if(cur.status==='menunggu'&&(cur.mapel||[]).indexOf(m)>=0){if(box)box.textContent='Permintaan untuk '+m+' sudah terkirim dan menunggu admin.';return}
+    const list=Array.isArray(cur.mapel)?cur.mapel.slice():[];
+    if(list.indexOf(m)<0)list.push(m);
+    await ref.set({email:mail,uid:user.uid,status:'menunggu',mapel:list,pesan:String(cur.pesan||''),
+      diminta:firebase.firestore.FieldValue.serverTimestamp()},{merge:true});
+    if(box)box.textContent='✅ Permintaan izin '+m+' terkirim. Admin akan menyetujui dari panel Admin; setelah itu muat ulang halaman.';
+  }catch(e){if(box)box.textContent='Gagal mengirim permintaan: '+((e&&e.message)||e);}
+}
+function rbLockCard(m){
+  return '<div class="card rb-lock"><div class="rb-lock-ic" aria-hidden="true">🔒</div>'
+    +'<h3>Pelajaran '+esc(m)+' masih terkunci</h3>'
+    +'<p class="small mut">Pelajaran spesial ini tampil untuk semua akun, tetapi tutor dan pembuatan soal baru terbuka setelah admin memberi izin akunmu.</p>'
+    +'<div class="row" style="margin-top:12px"><button class="btn" type="button" onclick="rbRequestSpecial(\''+esc(m)+'\')">✉️ Minta izin admin</button>'
+    +'<button class="btn alt" type="button" onclick="rbPickMapel(\'Bahasa Indonesia\')">📚 Belajar Bahasa Indonesia</button></div>'
+    +'<div class="rb-note" id="rbLockMsg" role="status" style="margin-top:8px">Permintaan disimpan ke Firestore dan muncul di panel Admin → Permintaan akses pelajaran.</div>'
+    +'<div class="rb-lock-steps">'
+    +'<div class="item"><span>1. Kirim permintaan (tombol di atas)</span><b>otomatis</b></div>'
+    +'<div class="item"><span>2. Admin menyetujui di panel Admin</span><b>izin</b></div>'
+    +'<div class="item"><span>3. Muat ulang halaman — tutor & latihan aktif</span><b>&lt; 1 menit</b></div></div>'
+    +'<div class="rb-note" style="margin-top:10px">Sudah punya izin tetapi masih terkunci? Muat ulang halaman (izin dibaca ulang saat sesi dimuat).</div></div>';
 }
 function rbSaveUi(){try{localStorage.setItem(RB_UI_KEY,JSON.stringify({sec:S.sec,tab:S.tab,mapel:S.mapel}))}catch(e){}}
 function rbRestoreUi(){
@@ -249,9 +283,8 @@ function rbRestoreUi(){
     /* Mapel dari sesi lama bisa sudah tidak ada (mis. nama berubah). Tanpa
        validasi, halaman Latihan terbuka kosong tanpa penjelasan. */
     if(typeof x.mapel==='string'&&x.mapel&&rbKnownMapel(x.mapel))S.mapel=x.mapel;
-    /* Mapel spesial dari sesi lama bisa sudah tidak diizinkan lagi. Jangan
-       biarkan tab Belajar terbuka pada pelajaran yang tidak bisa diakses. */
-    if(typeof rbCanSpecial==='function'&&!rbCanSpecial(S.mapel))S.mapel=(MAPEL.sekolah||['Bahasa Indonesia'])[0];
+    /* Mapel spesial tanpa izin tetap boleh terbuka: halaman menampilkan kartu
+       penjelasan izin (bukan diam-diam pindah pelajaran). */
     if(S.sec==='admin'&&!S.admin)S.sec='beranda';
   }catch(e){}
 }
@@ -933,7 +966,7 @@ const SMK_GROUPS=[{"g": "SMK — Kelompok Umum", "f": "umum", "m": [["Pendidikan
 const SMK_FIELD={};
 SMK_GROUPS.forEach(G=>G.m.forEach(([n,tp])=>{SMK_FIELD[n]=G.f;TOPICS[n]=tp;MAPEL.sekolah.push(n)}));
 function mapelOptions(){
-  const opt=m=>`<option ${m===S.mapel?'selected':''}>${esc(m)}</option>`;
+  const opt=m=>`<option value="${esc(m)}" ${m===S.mapel?'selected':''}>${esc(m)}${rbSpecialLocked(m)?' 🔒':''}</option>`;
   const utama=MAPEL.sekolah.filter(m=>!SMK_FIELD[m]&&SPECIAL_MAPEL.indexOf(m)<0);
   const khusus=rbSpecialAll();
   return `<optgroup label="Pelajaran utama">${utama.map(opt).join('')}</optgroup>`
@@ -1012,6 +1045,7 @@ function topicSearch(q){
 }
 
 function pLatihan(){
+  if(rbSpecialLocked(S.mapel)){$('pane').innerHTML=rbLockCard(S.mapel);return}
   let pr=null;try{pr=JSON.parse(localStorage.getItem(progKey()))}catch(e){}
   const lvs=lvOptions();
   $('pane').innerHTML=`${pr&&pr.qs?`<div class="card"><h3>🎯 Latihan belum selesai</h3><div class="mut small">${esc(pr.mapel)} • ${pr.sel.filter(v=>v!=null&&v!==''&&!(Array.isArray(v)&&!v.length)).length}/${pr.qs.length} terjawab</div><div class="row"><button class="btn full" onclick="resume()">Lanjutkan</button><button class="btn alt full" onclick="clearProg();pLatihan()">Buang</button></div></div>`:''}
@@ -1057,6 +1091,7 @@ async function loadQs2(n){
 }
 // ✏️ [TEKS BISA DIUBAH] 🎯 TKA & Sekolah → Latihan & riwayat — fungsi start(): tulisan yang tampil di web ada di dalam fungsi ini (di antara tanda > < atau di dalam tanda kutip).
 async function start(){
+  if(rbSpecialLocked(S.mapel)){alert('Pelajaran '+S.mapel+' masih terkunci. Minta izin admin dulu, lalu muat ulang halaman.');return}
   S.sub=$('sub')?$('sub').value.trim():'';S.jenis=$('lt')?$('lt').value:'';S.lvl=$('lv')?$('lv').value:'';S.fresh=$('nw')?$('nw').checked:true;const ex=$('ex').checked;setTxt('msg','Memuat soal...');
   try{const qs=await loadQs2(+$('n').value);
     if(!qs.length){setTxt('msg',S.lvl?`Tidak ada soal untuk tingkat ${S.lvl} dengan filter ini. Buat soal dengan tingkat itu di tab Buat Soal, atau pilih "Semua tingkat".`:'Tidak ada soal (cek subtopik/jenis soal atau buat soal dulu).');return}
@@ -1638,6 +1673,9 @@ async function adminView(){
   catch(e){$('app').innerHTML=`<div class="card">⚠️ ${esc(e.message)}</div>`;return}
   AD.tr={};AD.trErr='';
   try{const t=await db.collection('izin_trading').limit(500).get();t.docs.forEach(d=>{AD.tr[d.id]={id:d.id,...d.data()}})}catch(e){AD.trErr=e.message||String(e)}
+  AD.psp=[];AD.pspErr='';
+  try{const p=await db.collection('izin_pelajaran').limit(300).get();AD.psp=p.docs.map(d=>({id:d.id,...d.data()}))}
+  catch(e){AD.pspErr=e.message||String(e)}
   drawAdmin();adminBadge();
 }
 // ✏️ [TEKS BISA DIUBAH] 👑 Admin (kelola pengguna, izin, status AI) — fungsi drawAdmin(): tulisan yang tampil di web ada di dalam fungsi ini (di antara tanda > < atau di dalam tanda kutip).
@@ -1655,6 +1693,7 @@ async function adminBadge(){
   let n=0;
   try{n+=(await db.collection('pengguna').where('status','==','menunggu').get()).size}catch(e){}
   try{n+=(await db.collection('izin_trading').where('status','==','menunggu').get()).size}catch(e){}
+  try{n+=(await db.collection('izin_pelajaran').where('status','==','menunggu').get()).size}catch(e){}
   const b=$('t-admin');if(b)b.textContent=' Admin'+(n?' ('+n+')':'');
 }
 
@@ -1966,6 +2005,7 @@ function pBuat(){
 }
 // ✏️ [TEKS BISA DIUBAH] ✨ TKA & Sekolah → Buat soal & kurikulum — fungsi gen(): tulisan yang tampil di web ada di dalam fungsi ini (di antara tanda > < atau di dalam tanda kutip).
 async function gen(){
+  if(rbSpecialLocked(S.mapel)){alert('Pelajaran '+S.mapel+' masih terkunci. Minta izin admin dulu, lalu muat ulang halaman.');return}
   const spesial=SPECIAL_MAPEL.indexOf(S.mapel)>=0;
   const mode=spesial?'umum':(($('gmode')||{}).value||'kur'),sel=$('gl');if(!sel)return genBase();
   if(mode==='kur'){
@@ -2294,6 +2334,7 @@ function v21Home(){S.sec='beranda';S.tab='beranda';home();try{window.scrollTo({t
 
 /* ---------- Tryout berwaktu ---------- */
 function pTryout(){
+  if(rbSpecialLocked(S.mapel)){$('pane').innerHTML=rbLockCard(S.mapel);return}
   const J=[10,20,30,40],D=[15,30,45,60,90];
   $('pane').innerHTML='<div class="card"><h3>📝 Tryout — '+esc(S.mapel)+'</h3>'
     +'<div class="mut small">Simulasi ujian TKA: timer berjalan, bebas pindah soal, jawaban dinilai setelah dikumpulkan.</div>'
@@ -2303,6 +2344,7 @@ function pTryout(){
     +'<div class="card"><h3>💡 Tips</h3><div class="mut small">1) Kerjakan soal mudah dulu, tandai yang ragu dengan .<br>2) Waktu habis = otomatis dikumpulkan.<br>3) Soal diambil dari bank soal pelajaran ini — buat soal dulu bila bank masih kosong.</div></div>';
 }
 async function startTryout(){
+  if(rbSpecialLocked(S.mapel)){alert('Pelajaran '+S.mapel+' masih terkunci. Minta izin admin dulu, lalu muat ulang halaman.');return}
   const n=+((($('tn')||{}).value)||20),d=+((($('td')||{}).value)||60);
   setTxt('tmsg','Menyiapkan paket tryout...');
   try{
@@ -2719,16 +2761,16 @@ input,select,textarea{background:var(--field)}
 <script src="bahasa-jp-data2.js?v=20261121a"></script>
 <script src="bahasa-jp-grammar.js?v=20261121a"></script>
 <script src="bahasa.js?v=20261130c"></script>
-<script src="rb-core.js?v=20261130b"></script>
+<script src="rb-core.js?v=20261130f"></script>
 <script src="rb-content.js?v=20261122h"></script>
 <script src="rb-ui.js?v=20261129b"></script>
 <script src="rb-alch.js?v=20261122h"></script>
 <script src="rb-alch-live.js?v=20261122h"></script>
 <script src="rb-v33.js?v=20261121a"></script>
 <script src="rb-xau.js?v=20261128g"></script>
-<script src="rb-admin.js?v=20261128g"></script>
+<script src="rb-admin.js?v=20261130f"></script>
 <script src="rb-fav.js?v=20261130c"></script>
-<script src="rb-music.js?v=20261130e"></script>
-<link rel="stylesheet" href="rb-v35.css?v=20261130d">
+<script src="rb-music.js?v=20261130f"></script>
+<link rel="stylesheet" href="rb-v35.css?v=20261130f">
 </body>
 </html>
