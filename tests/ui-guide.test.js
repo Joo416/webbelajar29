@@ -158,7 +158,7 @@ function specialCtx(opts) {
     home: () => { }
   };
   vm.createContext(ctx);
-  ['rbCanSpecial', 'rbSpecialAll', 'rbSubStart', 'mapelOptions'].forEach(name => {
+  ['rbCanSpecial', 'rbSpecialAll', 'rbSpecialLocked', 'rbSubStart', 'mapelOptions'].forEach(name => {
     vm.runInContext(extractFn(INDEX, name), ctx, { filename: name });
   });
   return ctx;
@@ -172,7 +172,10 @@ test('Admin membuka kedua pelajaran spesial; akun biasa terkunci', () => {
 
   const biasa = specialCtx({ admin: false, akses: [] });
   assert.equal(biasa.rbCanSpecial('Psikologi'), false);
-  assert.doesNotMatch(biasa.mapelOptions(), /Psikologi/, 'mapel terkunci tidak boleh di menu');
+  /* Pelajaran spesial tampil untuk semua akun, tetapi ditandai terkunci. */
+  assert.match(biasa.mapelOptions(), /Psikologi/, 'pelajaran spesial harus tampil di menu');
+  assert.match(biasa.mapelOptions(), /Psikologi 🔒/, 'pelajaran tanpa izin ditandai kunci');
+  assert.equal(biasa.rbSpecialLocked('Psikologi'), true);
   assert.match(biasa.mapelOptions(), /Matematika/);
 });
 
@@ -182,7 +185,9 @@ test('Izin per pelajaran hanya membuka yang diberikan', () => {
   assert.equal(ctx.rbCanSpecial('Sosiologi'), false);
   const opts = ctx.mapelOptions();
   assert.match(opts, /Psikologi/);
-  assert.doesNotMatch(opts, /Sosiologi/);
+  assert.doesNotMatch(opts, /Psikologi 🔒/, 'yang sudah diizinkan tidak ditandai kunci');
+  assert.match(opts, /Sosiologi 🔒/, 'yang belum diizinkan tampil dengan tanda kunci');
+  assert.equal(ctx.rbSpecialLocked('Sosiologi'), true);
 });
 
 test('Akses "semua" membuka kedua pelajaran spesial', () => {

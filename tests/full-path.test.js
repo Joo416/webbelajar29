@@ -308,6 +308,48 @@ test('Tutor pelajaran spesial (Psikologi & Sosiologi): 200, bukan 400, tanpa jen
   }
 });
 
+test('Tutor teks panjang (12 ribu karakter): tetap dijawab, bukan gagal', async () => {
+  const saved = { fetch: global.fetch, env: { ...process.env } };
+  const providerEnv = ['GEMINI', 'GROQ', 'CEREBRAS', 'NVIDIA', 'ZAI', 'MISTRAL', 'GITHUB', 'CLOUDFLARE', 'OPENROUTER', 'SAMBANOVA', 'COHERE', 'SERPER', 'TAVILY', 'BRAVE', 'EXA', 'JINA'];
+  providerEnv.forEach(p => {
+    for (let i = 0; i <= 5; i++) delete process.env[p + '_API_KEY' + (i ? '_' + i : '')];
+    delete process.env[p + '_API_KEYS']; delete process.env[p + '_MODELS'];
+  });
+  process.env.CEREBRAS_API_KEY_1 = 'test-cerebras';
+  process.env.CEREBRAS_MODELS = 'gpt-oss-120b';
+  T.resetProviderState();
+
+  const sent = [];
+  global.fetch = async (url, opts) => {
+    const u = String(url), body = (() => { try { return JSON.parse((opts && opts.body) || '{}'); } catch (e) { return {}; } })();
+    if (/api\.cerebras\.ai/.test(u)) {
+      const sys = String((body.messages && body.messages[0] && body.messages[0].content) || '');
+      const user = String((body.messages && body.messages[body.messages.length - 1] && body.messages[body.messages.length - 1].content) || '');
+      sent.push({ sys: sys.length, user: user });
+      let text = 'Teks panjang itu berisi catatan belajar; ringkasannya: poin utama ada di awal dan penutup menegaskan kesimpulan.';
+      if (/perutean pertanyaan/.test(sys)) text = JSON.stringify({ on_topic: true, kind: 'chat', needs_search: false, lang: 'id', standalone: 'ringkas teks panjang', queries: [], countries: [], market: false });
+      if (/pemeriksa fakta/.test(sys)) text = JSON.stringify({ verdict: 'ok', issues: [], final: '' });
+      return new Response(JSON.stringify({ choices: [{ message: { content: text } }] }), { status: 200, headers: { 'content-type': 'application/json' } });
+    }
+    return new Response('{}', { status: 404, headers: { 'content-type': 'application/json' } });
+  };
+  try {
+    const body = 'PENDAHULUAN catatan belajar. '.repeat(200) + 'ISI TENGAH. '.repeat(600) + 'PENUTUP AKHIRTEKS';
+    assert.ok(body.length > 11000, 'contoh harus benar-benar panjang: ' + body.length);
+    const res = await call(T.tutorHandler, { mapel: 'IPA', mode: 'chat', verify: true, messages: [{ role: 'user', content: body }] });
+    assert.equal(res.statusCode, 200, JSON.stringify(res.body));
+    assert.ok(String(res.body.text || '').length > 20);
+    const tutorCall = sent.find(x => x.sys > 500);
+    assert.ok(tutorCall, 'prompt tutor harus terkirim');
+    assert.match(tutorCall.user, /AKHIRTEKS/, 'akhir teks harus dipertahankan');
+    assert.ok(tutorCall.user.length <= 22000, 'prompt harus dipangkas agar muat batas penyedia');
+  } finally {
+    global.fetch = saved.fetch;
+    for (const k of Object.keys(process.env)) if (!(k in saved.env)) delete process.env[k];
+    Object.keys(saved.env).forEach(k => { process.env[k] = saved.env[k]; });
+  }
+});
+
 test('News: fokus CPI memakai kalender, FRED, wire, YouTube, dan 8 panelis mock', async () => {
   const savedFetch = global.fetch;
   global.fetch = async () => { throw new Error('mock news network'); };
