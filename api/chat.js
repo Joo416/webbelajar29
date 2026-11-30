@@ -148,9 +148,10 @@ async function gemini(system, messages, max, errs, dl, tmo, opt) {
   const keys = keysOf('GEMINI');
   if (!keys.length) return null;
   const fenv = opt && opt.field ? 'GEMINI_MODELS_' + String(opt.field).toUpperCase().replace(/[^A-Z0-9]/g, '_') : '';
-  const base = ((opt && opt.smart && process.env.GEMINI_MODELS_SMART) || process.env.GEMINI_MODELS || process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite,gemini-3.8-flash').split(/[\s,]+/).filter(Boolean);
+  const base = ((opt && opt.smart && process.env.GEMINI_MODELS_SMART) || process.env.GEMINI_MODELS || process.env.GEMINI_MODEL || 'gemini-3.8-flash,gemini-3.5-flash-lite').split(/[\s,]+/).filter(Boolean);
   const fieldModels = fenv && process.env[fenv] ? process.env[fenv].split(/[\s,]+/).filter(Boolean) : [];
-  const models = [...new Set([...fieldModels, ...base])];
+  /* Urutkan dari yang paling pintar (versi tertinggi) ke yang paling ringan. */
+  const models = orderModels([...new Set([...fieldModels, ...base])]);
   for (const m of models) {
     const r = await rotate('Gemini/' + m, keys, k => callGemini(k, m, system, messages, max, dl, tmo, opt), errs, dl, m + '|');
     if (r) return r;
@@ -1637,7 +1638,32 @@ const isBad = (pid, m) => (badModels.get(pid + '/' + m) || 0) > Date.now();
 const markBad = (pid, m) => badModels.set(pid + '/' + m, Date.now() + 6 * 3600000);
 const MODEL_X = /embed|rerank|guard|whisper|tts|speech|transcrib|vision|\bvl\b|image|flux|diffusion|clip|moderation|ocr|audio|safety|reward|parse|translat|sdxl|stable|video|bge-|e5-|retriev|riva|parakeet|canary|cosmos|starcoder|calibration|nemoguard/i;
 const MODEL_PREF = [[/gpt-oss-120b/i, 100], [/gpt-5(?!.*(nano|mini|chat))/i, 99], [/gpt-4\.1(?!-(mini|nano))/i, 96], [/deepseek-?v3\.?[12]|deepseek-v3/i, 94], [/kimi-?k2/i, 93], [/qwen-?3-?(235|480)/i, 92], [/llama-?3\.3-?70b/i, 91], [/mistral-(large|medium)/i, 90], [/nemotron-?(super|ultra)|llama-3\.3-nemotron/i, 89], [/command-a(?!.*vision)/i, 88], [/llama-?4-?(maverick|scout)/i, 86], [/llama-?3\.1-?(405|70)b/i, 85], [/gpt-4o(?!-mini)/i, 84], [/qwen-?3-?(32|30)b/i, 76], [/gpt-oss-20b/i, 74], [/gemma-?3-?27b/i, 72], [/mistral-small/i, 70], [/llama-?3\.1-?8b|gpt-4\.1-mini|gpt-4o-mini/i, 60]];
-const mScore = id => { if (MODEL_X.test(id)) return 0; for (const [r, s] of MODEL_PREF) if (r.test(id)) return s; return 0; };
+/* "Paling pintar dulu": versi terbaru dari keluarga yang sama menang, lalu
+   tingkat kemampuan (pro/ultra > flash > mini/lite/nano). Dipakai untuk urutan
+   model di setiap penyedia. */
+/* Tingkat dicocokkan per segmen nama model ("gemini" jangan dianggap "mini"). */
+const TIER_W = [
+  [/(?:^|[-_/])flash[-_. ]?lite(?:$|[-_.])/i, 0.4],
+  [/(?:^|[-_/])(?:nano|mini|lite|small|fast)(?:$|[-_.])/i, 0.4],
+  [/(?:^|[-_/])flash(?:$|[-_.])/i, 2],
+  [/(?:^|[-_/])(?:pro|ultra|super|opus|large)(?:$|[-_.])/i, 3],
+  [/(?:^|[-_/])(?:medium|plus)(?:$|[-_.])/i, 1.5]
+];
+function modelPower(id) {
+  const s = String(id || '');
+  const v = Number((/(\d+(?:\.\d+)?)/.exec(s) || [0, 0])[1]) || 0;
+  let tier = 1;
+  for (const [r, w] of TIER_W) if (r.test(s)) { tier = w; break; }
+  return v * 10 + tier;
+}
+const orderModels = list => (Array.isArray(list) ? list.slice() : []).sort((a, b) => modelPower(b) - modelPower(a));
+const mScore = id => {
+  if (MODEL_X.test(id)) return 0;
+  let base = 0;
+  for (const [r, s] of MODEL_PREF) if (r.test(id)) { base = s; break; }
+  /* versi baru dalam keluarga yang sudah dikenali tetap naik peringkat */
+  return base ? base + Math.min(4, modelPower(id) / 100) : 0;
+};
 const discCache = new Map();
 // ambil daftar model yang BENAR-BENAR tersedia untuk key ini lalu pilih yang terbaik (otomatis mengikuti perubahan penyedia)
 async function discoverModels(p, key) {
@@ -1651,7 +1677,7 @@ async function discoverModels(p, key) {
     let list = arr.map(x => (typeof x === 'string' ? { id: x } : x)).filter(x => x && x.id);
     if (p.id === 'openrouter') list = list.filter(x => x.pricing && Number(x.pricing.prompt) === 0 && Number(x.pricing.completion) === 0);
     if (p.id === 'mistral') list = list.filter(x => !x.capabilities || x.capabilities.completion_chat !== false);
-    const ids = list.map(x => ({ id: String(x.id), s: mScore(String(x.id)), ctx: Number(x.context_length || 0) })).filter(x => x.s > 0).sort((a, b) => b.s - a.s || b.ctx - a.ctx).slice(0, 4).map(x => x.id);
+    const ids = list.map(x => ({ id: String(x.id), s: mScore(String(x.id)), p: modelPower(String(x.id)), ctx: Number(x.context_length || 0) })).filter(x => x.s > 0).sort((a, b) => b.s - a.s || b.p - a.p || b.ctx - a.ctx).slice(0, 4).map(x => x.id);
     if (p.id === 'openrouter' && !ids.includes('openrouter/free')) ids.push('openrouter/free');
     discCache.set(p.id, { t: Date.now(), ids });
     return ids;
@@ -1710,6 +1736,30 @@ async function modelsFor(p, key, field) {
   if (!field || !FIELD_MODEL[field]) return all;
   return all.map((m, i) => ({ m, i, s: fieldModelScore(m, field) })).sort((a, b) => b.s - a.s || a.i - b.i).map(x => x.m);
 }
+/* Potong teks panjang dengan mempertahankan awal DAN akhir (bukan hanya awal),
+   lalu beri penanda supaya model tahu ada bagian tengah yang hilang. */
+function clipSmart(text, n) {
+  const s = String(text == null ? '' : text);
+  if (!n || s.length <= n) return s;
+  const keep = Math.max(200, n - 60), head = Math.ceil(keep * 0.7), tail = Math.floor(keep * 0.3);
+  return s.slice(0, head) + '\n[… bagian tengah dipotong karena panjang teks; awal dan akhir dipertahankan …]\n' + s.slice(-tail);
+}
+/* Susun prompt agar muat di batas penyedia TANPA menggagalkan jawaban:
+   buang giliran terlama lebih dulu, lalu potong bagian tengah pesan terakhir. */
+function fitPrompt(system, messages, limit) {
+  const sys = String(system || '');
+  let msgs = (Array.isArray(messages) ? messages : []).map(m => ({ role: m.role, content: String(m.content == null ? '' : m.content) }));
+  if (!limit) return { system: sys, messages: msgs };
+  const size = a => sys.length + a.reduce((n, m) => n + m.content.length, 0);
+  let guard = 0;
+  while (msgs.length > 1 && size(msgs) > limit && guard++ < 40) msgs = msgs.slice(1);
+  if (size(msgs) > limit) {
+    const room = Math.max(400, limit - sys.length - 200);
+    msgs = msgs.map((m, i) => i === msgs.length - 1 ? { role: m.role, content: clipSmart(m.content, room) } : m);
+  }
+  return { system: sys, messages: msgs };
+}
+
 async function callOAI(p, ent, model, system, messages, max, dl, opt) {
   if (isBad(p.id, model)) { const e = new Error(p.id + ': model ' + model + ' tidak tersedia'); e.modelGone = true; throw e; }
   const body = { model, max_tokens: max, messages: [{ role: 'system', content: system }, ...messages.map(m => ({ role: m.role, content: String(m.content) }))] };
@@ -1739,8 +1789,10 @@ async function callOAI(p, ent, model, system, messages, max, dl, opt) {
 async function oai(p, system, messages, max, errs, dl, opt) {
   const ents = entriesOf(p);
   if (!ents.length) return null;
-  const total = system.length + messages.reduce((a, m) => a + String(m.content).length, 0);
-  if (p.maxChars && total > p.maxChars) { errs.push(p.id + ': prompt terlalu panjang untuk batas penyedia'); return null; }
+  /* Penyedia punya batas karakter prompt. Dulu prompt panjang langsung
+     dibatalkan ("prompt terlalu panjang") sehingga pertanyaan panjang tidak
+     pernah dijawab. Sekarang prompt disesuaikan agar tetap terkirim. */
+  if (p.maxChars) { const fit = fitPrompt(system, messages, p.maxChars); system = fit.system; messages = fit.messages; }
   const models = await modelsFor(p, ents[0].key, opt && opt.field), byKey = new Map(ents.map(e => [e.key, e]));
   for (const m of models) {
     if (isBad(p.id, m)) continue;
@@ -1941,7 +1993,10 @@ function heurAnalyze(q, cfg) {
 async function analyzeQ(mapel, cfg, msgs, question, errs, dl) {
   const sys = `Kamu perutean pertanyaan untuk tutor "${mapel}". Keluarkan HANYA JSON: {"on_topic":true|false,"redirect":"nama mapel lain atau kosong","kind":"math|fact|concept|language|study|chat","needs_search":true|false,"lang":"id|en","standalone":"pertanyaan terakhir ditulis ulang agar berdiri sendiri (selesaikan kata ganti dari riwayat) dalam bahasa yang sama","queries":["kueri pencarian singkat padat kata kunci, maksimal 3; WAJIB sertakan 1 versi bahasa Inggris bila topiknya global, ilmiah, atau berbahasa asing"],"countries":["nama negara dalam bahasa Inggris yang dibahas, jika ada"],"market":true|false}. market=true bila pertanyaan menyangkut kondisi pasar saat ini, rilis atau berita ekonomi yang akan datang, kalender, arah mata uang atau emas, bank sentral, atau data ekonomi terbaru (hanya untuk mapel trading; selain itu false). Aturan: on_topic=false berarti pertanyaan lebih dekat ke mapel lain atau di luar bidang ini — itu BUKAN alasan menolak, hanya penanda agar tutor menjawab ringkas lalu menghubungkannya ke bidangnya; isi redirect dengan mapel terdekat bila ada. Sapaan, terima kasih, klarifikasi, lanjutan percakapan, tips belajar, dan pertanyaan lintas bidang tetap on_topic=true bila masih edukatif. needs_search=true untuk fakta, definisi, tanggal, statistik, aturan kebahasaan, sejarah, data dunia, dan pertanyaan lintas bidang; false untuk hitungan atau aljabar murni, sapaan, dan tips belajar. Sertakan kueri video/penjelasan bila topiknya butuh demonstrasi. Mapel yang tersedia: ${Object.keys(TUT).filter(k => !TRADING_MAPEL.includes(k)).join(', ')}. Mapel "Umum (Trivia Dunia)" menerima pertanyaan apa pun yang edukatif.`;
   const hist = msgs.slice(-5, -1).map(m => `${m.role === 'user' ? 'Siswa' : 'Tutor'}: ${m.content.slice(0, 300)}`).join('\n');
-  const r = await llm(sys, [{ role: 'user', content: `${hist ? 'RIWAYAT:\n' + hist + '\n\n' : ''}PERTANYAAN TERAKHIR: ${question}` }], 500, errs, dl, { temp: 0, json: 'object', field: 'router' });
+  /* Router hanya butuh inti pertanyaan; teks sangat panjang dipotong agar
+     JSON perutean tidak kehabisan ruang/timeout. */
+  const qShort = clipSmart(question, 3000);
+  const r = await llm(sys, [{ role: 'user', content: `${hist ? 'RIWAYAT:\n' + hist + '\n\n' : ''}PERTANYAAN TERAKHIR: ${qShort}` }], 500, errs, dl, { temp: 0, json: 'object', field: 'router' });
   if (!r) return null;
   try {
     const o = parseAiJson(r.text), arr = (a, n) => (Array.isArray(a) ? a.map(x => String(x).slice(0, 160)).filter(Boolean).slice(0, n) : []);
@@ -2022,7 +2077,9 @@ async function verifyDraft(mapel, question, srcText, draft, errs, dl, firstProv,
 async function tutorHandler(req, res) {
   const b = req.body || {}, mapel = String(b.mapel || ''), cfg = TUT[mapel];
   if (!cfg) return res.status(400).json({ error: 'Mapel tidak dikenali' });
-  const msgs = (Array.isArray(b.messages) ? b.messages : []).slice(-12).map(m => ({ role: m.role === 'assistant' ? 'assistant' : 'user', content: String(m.content || '').slice(0, 4000) })).filter(m => m.content);
+  /* Teks panjang tetap dijawab: batas per pesan dinaikkan dan awal+akhir teks
+     dipertahankan, bukan dipotong 4.000 karakter seperti sebelumnya. */
+  const msgs = (Array.isArray(b.messages) ? b.messages : []).slice(-10).map(m => ({ role: m.role === 'assistant' ? 'assistant' : 'user', content: clipSmart(m.content, 14000) })).filter(m => m.content);
   while (msgs.length && msgs[0].role !== 'user') msgs.shift();
   if (!msgs.length || msgs[msgs.length - 1].role !== 'user') return res.status(400).json({ error: 'Pesan tidak valid' });
   /* Mode cepat dihapus: semua jawaban tutor selalu diperiksa silang. */
@@ -2181,7 +2238,7 @@ async function pingKey(id, e, dl) {
     return { name: e.name, ok: false, ms: Date.now() - t, error: last.error || 'gagal', status: last.status || null, tried };
   } catch (err) { return { name: e.name, ok: false, ms: Date.now() - t, error: msg(err, 150), status: err.status || null, tried }; }
 }
-const modelsOfBasic = id => id === 'gemini' ? (process.env.GEMINI_MODELS || process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite,gemini-3.8-flash').split(/[\s,]+/).filter(Boolean) : [process.env.GROQ_MODEL || 'openai/gpt-oss-120b'];
+const modelsOfBasic = id => id === 'gemini' ? orderModels((process.env.GEMINI_MODELS || process.env.GEMINI_MODEL || 'gemini-3.8-flash,gemini-3.5-flash-lite').split(/[\s,]+/).filter(Boolean)) : [process.env.GROQ_MODEL || 'openai/gpt-oss-120b'];
 async function aiStatusHandler(req, res) {
   const dl = Date.now() + 52000, sleep = ms => new Promise(r => setTimeout(r, ms));
   const providers = await Promise.all(PROV_ORDER.map(async id => {
@@ -2327,5 +2384,5 @@ XCORE.setDeps({ llm, cut, msg });
 module.exports.fuseEvidence = fuseEvidence;
 module.exports.normNum = normNum;
 /* Seam pengujian jalur penuh; tidak dipakai oleh routing produksi. */
-module.exports.__test = { TUT, tutorHandler, newsHandler, proHandler, llm, availProv, fieldOrder, keysOf, PROV_ORDER, doSearch, searchAll, tutorSystem, verifyDraft, authorize, accessCache, tradeCache, resetProviderState: () => { cool.clear(); provDown.clear(); badModels.clear(); discCache.clear(); accessCache.clear(); tradeCache.clear(); } };
+module.exports.__test = { TUT, clipSmart, fitPrompt, modelPower, orderModels, mScore, tutorHandler, newsHandler, proHandler, llm, availProv, fieldOrder, keysOf, PROV_ORDER, doSearch, searchAll, tutorSystem, verifyDraft, authorize, accessCache, tradeCache, resetProviderState: () => { cool.clear(); provDown.clear(); badModels.clear(); discCache.clear(); accessCache.clear(); tradeCache.clear(); } };
 

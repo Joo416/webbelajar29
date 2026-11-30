@@ -84,12 +84,35 @@ function itemOf(id, title, channel, duration) {
   };
 }
 
-/* ---------- 1. YouTube Data API resmi (bila key tersedia) ---------- */
+/* ---------- 1. YouTube Data API resmi (bila key tersedia) ----------
+   Sampai 5 key dari akun Google berbeda: YOUTUBE_API_KEY_1..5 (atau satu
+   YOUTUBE_API_KEYS dipisah koma). Bila satu key kena limit (quota habis /
+   429 / key tidak valid), permintaan pindah ke key berikutnya dan key itu
+   dilewati selama 10 menit. */
+function ytKeys() {
+  const out = [], add = v => String(v || '').split(/[\s,]+/).forEach(k => { if (k && out.indexOf(k) < 0) out.push(k); });
+  add(process.env.YOUTUBE_API_KEYS);
+  for (let i = 1; i <= 5; i++) add(process.env['YOUTUBE_API_KEY_' + i]);
+  add(process.env.YOUTUBE_API_KEY);
+  return out;
+}
+let ytKeyIdx = 0;
+const ytCool = new Map(); // key -> waktu sampai kapan dilewati
+function ytResetKeys() { ytKeyIdx = 0; ytCool.clear(); }
+
 async function official(q, key) {
   const u = 'https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&videoEmbeddable=true&maxResults=12&hl=id&q='
     + encodeURIComponent(q) + '&key=' + encodeURIComponent(key);
   const r = await fetch(u, { headers: { 'Accept': 'application/json' } });
-  if (!r.ok) throw new Error('YouTube Data API membalas ' + r.status);
+  if (!r.ok) {
+    let reason = '';
+    try { const j = await r.json(); reason = String((j && j.error && j.error.errors && j.error.errors[0] && j.error.errors[0].reason) || (j && j.error && j.error.message) || ''); } catch (e) { }
+    const err = new Error('YouTube Data API membalas ' + r.status + (reason ? ' (' + reason + ')' : ''));
+    err.status = r.status;
+    /* 403 quota habis / rate limit / key tidak valid, dan 429 = pindah key. */
+    err.quota = r.status === 429 || r.status === 403 || /quota|rateLimit|keyInvalid|dailyLimit/i.test(reason);
+    throw err;
+  }
   const j = await r.json();
   return (j.items || []).map(function (x) {
     const id = x.id && x.id.videoId;
@@ -97,6 +120,23 @@ async function official(q, key) {
     const sn = x.snippet || {};
     return itemOf(id, sn.title, sn.channelTitle, '');
   }).filter(Boolean);
+}
+
+async function officialAny(q) {
+  const keys = ytKeys(), errs = [];
+  for (let i = 0; i < keys.length; i++) {
+    const n = (ytKeyIdx + i) % keys.length, key = keys[n];
+    if ((ytCool.get(key) || 0) > Date.now()) { errs.push('key ' + (n + 1) + ': sedang kena limit, dilewati'); continue; }
+    try {
+      const items = await official(q, key);
+      if (items.length) { ytKeyIdx = n; return { items: items, keyIndex: n, errs: errs }; }
+      errs.push('key ' + (n + 1) + ': hasil kosong');
+    } catch (e) {
+      errs.push('key ' + (n + 1) + ': ' + cut(e.message, 90));
+      if (e.quota) ytCool.set(key, Date.now() + 10 * 60000);
+    }
+  }
+  return { items: [], errs: errs, exhausted: true };
 }
 
 /* ---------- 2. InnerTube: API web publik YouTube, tanpa key ---------- */
@@ -184,10 +224,10 @@ module.exports = async function handler(req, res) {
 
   const errors = [];
   let items = [], source = '';
-  const key = process.env.YOUTUBE_API_KEY;
-  if (key) {
-    try { items = await official(q, key); if (items.length) source = 'youtube-api'; }
-    catch (e) { errors.push('YouTube Data API: ' + cut(e.message, 120)); }
+  if (ytKeys().length) {
+    const o = await officialAny(q);
+    if (o.items.length) { items = o.items; source = 'youtube-api'; }
+    else if (o.errs.length) errors.push('YouTube Data API: ' + o.errs.join('; ').slice(0, 240));
   }
   if (!items.length) {
     try { items = await innertube(q); source = 'youtube-search'; }
@@ -207,4 +247,4 @@ module.exports = async function handler(req, res) {
   return res.status(200).json({ ok: true, source: source, query: q, user: user.email ? 'ok' : 'ok', items: items.slice(0, 12) });
 };
 
-module.exports.__test = { verifyIdToken: verifyIdToken, innertube: innertube, scrape: scrape, bearer: bearer, official: official };
+module.exports.__test = { verifyIdToken: verifyIdToken, innertube: innertube, scrape: scrape, bearer: bearer, official: official, ytKeys: ytKeys, officialAny: officialAny, resetYtKeys: ytResetKeys };
