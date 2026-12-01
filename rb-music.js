@@ -20,7 +20,7 @@
     volume: 70, muted: false, timer: 0, results: [], note: '',
     minimized: false, full: false, searchBusy: false, wantPlay: false,
     loop: 'all', shuffle: false, view: 'results', queueDragging: false,
-    resumeTo: 0
+    resumeTo: 0, cinema: false, playerOpen: true, kbIdx: -1
   };
   var CHIPS = ['Lofi belajar', 'Jazz santai', 'Piano fokus', 'Suara hujan', 'Instrumental', 'Musik tidur'];
   var LOOP_NEXT = { all: 'one', one: 'off', off: 'all' };
@@ -223,11 +223,13 @@
             '<button type="button" class="rbm-ico play" id="rbm-headplay" onclick="rbMusicToggle()" aria-label="Putar atau jeda" title="Putar / jeda">▶</button>' +
             '<button type="button" class="rbm-ico fav" id="rbm-fav" onclick="rbMusicFav()" aria-label="Simpan lagu ini ke favorit" aria-pressed="false" title="Simpan ke favorit"><span>♡</span></button>' +
             '<button type="button" class="rbm-ico" onclick="rbMusicMin()" aria-label="Kecilkan" title="Kecilkan jadi bilah mini">—</button>' +
+            '<button type="button" class="rbm-ico" id="rbm-cinemabtn" onclick="rbMusicCinema()" aria-pressed="false" aria-label="Mode bioskop" title="Mode bioskop">🎬</button>' +
             '<button type="button" class="rbm-ico" id="rbm-fsbtn" onclick="rbMusicFull()" aria-label="Layar penuh" title="Layar penuh">⛶</button>' +
             '<button type="button" class="rbm-ico danger" onclick="rbMusicClose()" aria-label="Tutup" title="Tutup">✕</button>' +
           '</div>' +
         '</header>' +
         '<div class="rbm-body">' +
+          '<div class="rbm-player-zone" id="rbm-zone">' +
           '<div class="rbm-stage">' +
             '<div class="rbm-frame"><div id="rbm-player"></div>' +
               '<div class="rbm-skel" id="rbm-loading"><i class="rbm-spin"></i><em>Menyiapkan pemutar…</em></div>' +
@@ -251,6 +253,9 @@
               '<input id="rbm-vol" type="range" min="0" max="100" value="70" aria-label="Volume">' +
             '</div>' +
           '</div>' +
+          '<button type="button" class="rbm-fold" id="rbm-fold" onclick="rbMusicPlayer()" aria-expanded="true">Sembunyikan video</button>' +
+          '</div>' +
+          '<div class="rbm-library" id="rbm-library">' +
           '<form class="rbm-find" onsubmit="rbMusicSearch();return false">' +
             '<input id="rbm-q" type="search" autocomplete="off" spellcheck="false" placeholder="Cari lagu, artis, atau tempel tautan YouTube">' +
             '<button type="submit" class="rbm-go" aria-label="Cari lagu">Cari</button>' +
@@ -263,6 +268,7 @@
           '</div>' +
           '<div class="rbm-list" id="rbm-results" role="tabpanel"></div>' +
           '<div class="rbm-foot" id="rbm-note"></div>' +
+          '</div>' +
         '</div>' +
       '</div>';
     document.body.appendChild(wrap);
@@ -769,6 +775,11 @@
     document.documentElement.classList.remove('rbm-mini-on');
     document.documentElement.classList.add('rbm-open');
     document.body.classList.add('rbm-open');
+    setPlayerOpen(store('player_open') !== '0');
+    /* Mode bioskop TIDAK ditutup di sini. open() juga dipanggil setiap kali
+       lagu berganti (play() -> open()), jadi menutupnya di sini membuat mode
+       bioskop mati sendiri begitu lagu berikutnya mulai. Bioskop hanya keluar
+       lewat tombolnya, Esc, atau close(). */
     paintNote();
     paintQueueCount();
     paintFav();
@@ -777,11 +788,12 @@
     if (RBM.wantPlay) guardStart();
     miniIdleStart();
     var q = $('rbm-q');
-    if (q && !RBM.results.length && !q.value) setTimeout(function () { try { q.focus({ preventScroll: true }); } catch (e) { } }, 220);
+    if (q && !RBM.cinema && !RBM.results.length && !q.value) setTimeout(function () { try { q.focus({ preventScroll: true }); } catch (e) { } }, 220);
   }
 
   function close() {
     if (!RBM.panel) return;
+    menuClose();
     document.title = 'Ruang Belajar';
     /* Tombol tutup = berhenti. Tanpa ini audio tetap berbunyi tanpa kontrol
        apa pun (bilah mini ikut disembunyikan).
@@ -803,6 +815,7 @@
     RBM.minimized = false;
     document.documentElement.classList.remove('rbm-open');
     document.body.classList.remove('rbm-open');
+    if (RBM.cinema) setCinema(false);
     if (RBM.full) window.rbMusicFull();
   }
 
@@ -819,6 +832,7 @@
   }
 
   function renderResults(items) {
+    menuClose();
     RBM.results = items || [];
     var box = $('rbm-results');
     if (!box) return;
@@ -828,14 +842,20 @@
       box.innerHTML = '<div class="rbm-empty"><b>Mulai dari sini</b><span>Ketik judul lagu, pilih pintasan di atas, atau tempel tautan YouTube.</span></div>';
       return;
     }
+    /* Baris = wadah + tombol putar + tombol aksi. Tombol tidak bersarang di
+       dalam tombol (dulu aksi ⋮ tidak mungkin ditambahkan). */
     box.innerHTML = RBM.results.map(function (x, i) {
       var cur = currentItem();
       var on = cur && cur.id === x.id;
-      return '<button type="button" class="rbm-item' + (on ? ' on' : '') + '" onclick="rbMusicPlayIdx(' + i + ')" title="' + esc(x.title) + '">' +
+      return '<div class="rbm-row' + (on ? ' on' : '') + '" data-i="' + i + '">' +
+        '<button type="button" class="rbm-item" onclick="rbMusicPlayIdx(' + i + ')" title="' + esc(x.title) + '">' +
         '<span class="rbm-art"><img src="' + esc(x.thumb || ('https://i.ytimg.com/vi/' + x.id + '/mqdefault.jpg')) + '" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.style.visibility=\'hidden\'"><i aria-hidden="true">' + (on && RBM.playing ? '⏸' : '▶') + '</i></span>' +
         '<span class="rbm-item-txt"><b>' + esc(x.title) + '</b><small>' + esc(x.channel || 'YouTube') + (x.duration ? ' · ' + esc(x.duration) : '') + '</small></span>' +
-        '</button>';
+        '</button>' +
+        '<button type="button" class="rbm-more" onclick="rbMusicMenu(' + i + ',this)" aria-label="Aksi lain untuk ' + esc(x.title) + '" title="Aksi lain">⋮</button>' +
+        '</div>';
     }).join('');
+    RBM.kbIdx = -1;
     box.scrollTop = 0;
   }
 
@@ -884,6 +904,133 @@
     }
     note(esc(msg));
   }
+
+  /* ---------- susunan panel: pemutar bisa diciutkan ---------- */
+  function setPlayerOpen(want) {
+    RBM.playerOpen = !!want;
+    if (RBM.panel) RBM.panel.classList.toggle('fold', !RBM.playerOpen);
+    var b = $('rbm-fold');
+    if (b) {
+      b.textContent = RBM.playerOpen ? 'Sembunyikan video' : 'Tampilkan video';
+      b.setAttribute('aria-expanded', String(RBM.playerOpen));
+    }
+    store('player_open', RBM.playerOpen ? '1' : '0');
+  }
+  window.rbMusicPlayer = function () { setPlayerOpen(!RBM.playerOpen); };
+
+  /* ---------- mode bioskop: video penuh, kontrol mengapung ---------- */
+  var CINEMA = { t: 0 };
+  function cinemaIdle() {
+    if (!RBM.panel || !RBM.cinema) return;
+    RBM.panel.classList.remove('hideui');
+    clearTimeout(CINEMA.t);
+    CINEMA.t = setTimeout(function () {
+      if (!RBM.panel || !RBM.cinema) return;
+      var a = document.activeElement;
+      if (a && RBM.panel.contains(a) && /INPUT|BUTTON|SELECT|TEXTAREA/.test(a.tagName)) return;
+      RBM.panel.classList.add('hideui');
+    }, 2500);
+  }
+  function onCinemaMove() { cinemaIdle(); }
+  function setCinema(on) {
+    RBM.cinema = !!on;
+    if (!RBM.panel) return;
+    /* Bioskop dan layar penuh tidak aktif bersamaan. */
+    if (RBM.cinema && RBM.full) window.rbMusicFull();
+    RBM.panel.classList.toggle('cinema', RBM.cinema);
+    document.documentElement.classList.toggle('rbm-cinema-on', RBM.cinema);
+    var b = $('rbm-cinemabtn');
+    if (b) {
+      b.setAttribute('aria-pressed', RBM.cinema ? 'true' : 'false');
+      b.setAttribute('title', RBM.cinema ? 'Keluar mode bioskop (Esc)' : 'Mode bioskop');
+    }
+    clearTimeout(CINEMA.t);
+    RBM.panel.classList.remove('hideui');
+    ['pointermove', 'pointerdown', 'touchstart', 'keydown'].forEach(function (ev) {
+      RBM.panel.removeEventListener(ev, onCinemaMove);
+    });
+    if (RBM.cinema) {
+      ['pointermove', 'pointerdown', 'touchstart', 'keydown'].forEach(function (ev) {
+        RBM.panel.addEventListener(ev, onCinemaMove, { passive: true });
+      });
+      cinemaIdle();
+    }
+  }
+  window.rbMusicCinema = function () { setCinema(!RBM.cinema); };
+
+  /* ---------- aksi cepat per baris hasil ---------- */
+  function menuClose() {
+    var m = $('rbm-menu');
+    if (m && m.parentNode) m.parentNode.removeChild(m);
+    document.removeEventListener('pointerdown', menuOutside, true);
+    document.removeEventListener('keydown', menuKey, true);
+    window.removeEventListener('scroll', menuClose, true);
+    window.removeEventListener('resize', menuClose);
+  }
+  function menuOutside(e) {
+    var m = $('rbm-menu');
+    if (!m) { menuClose(); return; }
+    if (m.contains(e.target)) return;
+    menuClose();
+  }
+  function menuKey(e) {
+    if (e.key !== 'Escape') return;
+    e.preventDefault();
+    e.stopPropagation();
+    menuClose();
+  }
+  window.rbMusicMenuClose = menuClose;
+  window.rbMusicMenu = function (i, btn) {
+    var x = RBM.results[i];
+    if (!x) return;
+    menuClose();
+    var m = document.createElement('div');
+    m.id = 'rbm-menu';
+    m.className = 'rbm-menu';
+    m.setAttribute('role', 'menu');
+    m.innerHTML =
+      '<button type="button" role="menuitem" onclick="rbMusicPlayIdx(' + i + ');rbMusicMenuClose()">▶ Putar sekarang</button>' +
+      '<button type="button" role="menuitem" onclick="rbMusicQueueAdd(' + i + ');rbMusicMenuClose()">＋ Tambah ke antrean</button>' +
+      '<button type="button" role="menuitem" onclick="rbMusicFavIdx(' + i + ');rbMusicMenuClose()">♡ Simpan ke favorit</button>' +
+      '<button type="button" role="menuitem" onclick="rbMusicCopyIdx(' + i + ');rbMusicMenuClose()">⧉ Salin tautan</button>';
+    document.body.appendChild(m);
+    var r = btn && btn.getBoundingClientRect ? btn.getBoundingClientRect() : null;
+    var w = 200, h = 148;
+    var left = r ? Math.min(window.innerWidth - w - 8, Math.max(8, r.right - w)) : (window.innerWidth - w) / 2;
+    var top = r ? Math.min(window.innerHeight - h - 8, r.bottom + 4) : 80;
+    m.style.left = left + 'px';
+    m.style.top = top + 'px';
+    /* Menu ini elemen lepas di body. Tanpa pendengar di bawah, menu tidak
+       pernah hilang saat pengguna mengetuk di luar, menekan Esc, atau
+       menggulir daftar — dan terus menutupi hasil pencarian. */
+    document.addEventListener('pointerdown', menuOutside, true);
+    document.addEventListener('keydown', menuKey, true);
+    window.addEventListener('scroll', menuClose, true);
+    window.addEventListener('resize', menuClose);
+  };
+  window.rbMusicQueueAdd = function (i) {
+    var x = RBM.results[i];
+    if (!x) return;
+    if (!RBM.queue.some(function (y) { return y.id === x.id; })) {
+      RBM.queue.push({ id: x.id, title: x.title, channel: x.channel, thumb: x.thumb, duration: x.duration });
+      paintQueueCount();
+    }
+    note('Ditambahkan ke antrean: ' + (x.title || 'video'));
+  };
+  window.rbMusicFavIdx = function (i) {
+    var x = RBM.results[i];
+    if (x) favToggle(x.id, x);
+  };
+  window.rbMusicCopyIdx = function (i) {
+    var x = RBM.results[i];
+    if (!x) return;
+    var url = 'https://www.youtube.com/watch?v=' + x.id;
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(url).then(function () { note('Tautan disalin.'); }, function () { note(url); });
+      } else note(url);
+    } catch (e) { note(url); }
+  };
 
   /* ---------- jendela ---------- */
   window.rbMusicOpen = function () { open(); };
@@ -1213,11 +1360,30 @@
     var tag = (e.target && e.target.tagName || '').toLowerCase();
     var typing = tag === 'input' || tag === 'textarea' || tag === 'select';
     if (e.key === 'Escape') {
+      if (RBM.cinema) { e.preventDefault(); setCinema(false); return; }
       if (RBM.full) { e.preventDefault(); window.rbMusicFull(); }
       else if (!typing) { e.preventDefault(); close(); }
       return;
     }
+    /* Cari tanpa meninggalkan papan ketik. */
+    if ((e.key === '/' && !typing) || ((e.ctrlKey || e.metaKey) && (e.key === 'k' || e.key === 'K'))) {
+      e.preventDefault();
+      var f0 = $('rbm-q');
+      if (f0) { f0.focus(); try { f0.select(); } catch (x) { } }
+      return;
+    }
     if (typing) return;
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      if (!RBM.results.length) return;
+      e.preventDefault();
+      var step = e.key === 'ArrowDown' ? 1 : -1;
+      RBM.kbIdx = (RBM.kbIdx + step + RBM.results.length) % RBM.results.length;
+      var rows = document.querySelectorAll('#rbm-results .rbm-row');
+      for (var ri = 0; ri < rows.length; ri++) rows[ri].classList.toggle('kb', ri === RBM.kbIdx);
+      if (rows[RBM.kbIdx] && rows[RBM.kbIdx].scrollIntoView) rows[RBM.kbIdx].scrollIntoView({ block: 'nearest' });
+      return;
+    }
+    if (e.key === 'Enter' && RBM.kbIdx >= 0) { e.preventDefault(); window.rbMusicPlayIdx(RBM.kbIdx); return; }
     if (e.code === 'Space') { e.preventDefault(); window.rbMusicToggle(); }
     else if (e.key === 'ArrowRight' && RBM.player) { try { RBM.player.seekTo((RBM.player.getCurrentTime() || 0) + 5, true); } catch (x) { } }
     else if (e.key === 'ArrowLeft' && RBM.player) { try { RBM.player.seekTo(Math.max(0, (RBM.player.getCurrentTime() || 0) - 5), true); } catch (x) { } }

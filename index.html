@@ -466,7 +466,7 @@ const unans=x=>x.tipe==='multi'?!(x.pick||[]).length:x.tipe==='essay'?!String(x.
 const isOK=x=>x.tipe==='essay'?(x.sc||0)>=60:x.tipe==='multi'?Array.isArray(x.pick)&&x.pick.length===x.a.length&&x.a.every(i=>x.pick.includes(i)):x.pick===x.a;
 const letters=a=>Array.isArray(a)?(a.length?a.map(optL).join(', '):'-'):(a<0?'-':optL(a));
 const answered=k=>{const v=S.sel[k];return v!=null&&(Array.isArray(v)?v.length>0:String(v).trim()!=='')};
-function entry(q,i){const t=q.tipe||'pg',v=S.sel[i];return{q:q.q,o:q.o||[],a:q.a,pick:v!=null?v:(t==='multi'?[]:t==='essay'?'':-1),e:q.e||'',tipe:t,src:(q.src||[]).slice(0,3),aiw:q.aiw||'',teks:q.teks||'',k:q.k||'',kw:q.kw||[],sc:t==='essay'?(S.sc[i]!=null?S.sc[i]:(q.sc!=null?q.sc:0)):null}}
+function entry(q,i){const t=q.tipe||'pg',v=S.sel[i];return{q:q.q,o:q.o||[],a:q.a,pick:v!=null?v:(t==='multi'?[]:t==='essay'?'':-1),e:q.e||'',tipe:t,sub:q.sub||'',src:(q.src||[]).slice(0,3),aiw:q.aiw||'',teks:q.teks||'',k:q.k||'',kw:q.kw||[],sc:t==='essay'?(S.sc[i]!=null?S.sc[i]:(q.sc!=null?q.sc:0)):null}}
 
 function normQ(x){
   if(!x||!x.q)return null;const base={q:String(x.q),e:x.e?String(x.e):''};if(x.teks)base.teks=String(x.teks);const t=x.tipe;
@@ -2108,9 +2108,10 @@ function aiCard19(){
 }
 // ✏️ [TEKS BISA DIUBAH] 👑 Admin (kelola pengguna, izin, status AI) — fungsi aiRow19(): tulisan yang tampil di web ada di dalam fungsi ini (di antara tanda > < atau di dalam tanda kutip).
 function aiRow19(x,isProv){
-  const bad=x.results.filter(r=>!r.ok),errs=[...new Set(bad.map(r=>r.error).filter(Boolean))].slice(0,2),ms=x.results.filter(r=>r.ok).map(r=>r.ms).sort((a,b)=>a-b),med=ms.length?ms[Math.floor(ms.length/2)]+' ms':'';
-  const st=!x.keys?'<span class="mut">tidak ada key</span>':x.ok===x.keys?'✅ '+x.ok+'/'+x.keys:x.ok?'🟡 '+x.ok+'/'+x.keys:'❌ 0/'+x.keys,h=hint19(x),used=[...new Set(x.results.filter(r=>r.ok&&r.model).map(r=>r.model))].slice(0,2);
-  return `<div class="item" style="align-items:flex-start"><span><b>${esc(x.id)}</b>${isProv?`<div class="small mut">${used.length?'dipakai: '+esc(used.join(', ')):esc((x.models||[]).join(', '))}</div>`:''}${x.note?`<div class="small" style="color:#e8e8e8">${esc(x.note)}</div>`:''}${errs.map(e=>`<div class="small" style="color:#c3c3c3">${esc(e)}</div>`).join('')}${h?`<div class="small" style="color:#e8e8e8"> ${esc(h)}</div>`:''}</span><span style="text-align:right;white-space:nowrap">${st}<div class="small mut">${med}</div></span></div>`;
+  const tested=x.tested!=null?x.tested:x.keys,skipped=x.skipped||0;
+  const bad=x.results.filter(r=>!r.ok&&!r.skipped),errs=[...new Set(bad.map(r=>r.error).filter(Boolean))].slice(0,2),ms=x.results.filter(r=>r.ok).map(r=>r.ms).sort((a,b)=>a-b),med=ms.length?ms[Math.floor(ms.length/2)]+' ms':'';
+  const st=!x.keys?'<span class="mut">tidak ada key</span>':!tested?'<span class="mut">⏭ belum diuji</span>':x.ok===tested?'✅ '+x.ok+'/'+tested:x.ok?'🟡 '+x.ok+'/'+tested:'❌ 0/'+tested,h=bad.length?hint19({...x,results:bad}):'',used=[...new Set(x.results.filter(r=>r.ok&&r.model).map(r=>r.model))].slice(0,2);
+  return `<div class="item" style="align-items:flex-start"><span><b>${esc(x.id)}</b>${isProv?`<div class="small mut">${used.length?'dipakai: '+esc(used.join(', ')):esc((x.models||[]).join(', '))}</div>`:''}${x.note?`<div class="small" style="color:#e8e8e8">${esc(x.note)}</div>`:''}${errs.map(e=>`<div class="small" style="color:#c3c3c3">${esc(e)}</div>`).join('')}${skipped?`<div class="small mut">${skipped} key belum diuji: batas waktu uji habis. Tekan Uji semua key lagi.</div>`:''}${h?`<div class="small" style="color:#e8e8e8"> ${esc(h)}</div>`:''}</span><span style="text-align:right;white-space:nowrap">${st}<div class="small mut">${med}</div></span></div>`;
 }
 /* ===== END V20 ===== */
 </script>
@@ -2779,7 +2780,12 @@ input,select,textarea{background:var(--field)}
 <script src="rb-xau.js?v=20261128g"></script>
 <script src="rb-admin.js?v=20261130f"></script>
 <script src="rb-fav.js?v=20261130c"></script>
-<script src="rb-music.js?v=20261130h"></script>
+<script src="rb-music.js?v=20261201b"></script>
+<script src="rb-calc.js?v=20261201a"></script>
+<script src="rb-home-insight.js?v=20261201b"></script>
+<script src="rb-learn-eval.js?v=20261201a"></script>
+<script src="rb-trade-tools.js?v=20261201b"></script>
 <link rel="stylesheet" href="rb-v35.css?v=20261130h">
+<link rel="stylesheet" href="rb-v36.css?v=20261201a">
 </body>
 </html>
