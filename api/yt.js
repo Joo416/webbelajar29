@@ -85,14 +85,18 @@ function itemOf(id, title, channel, duration) {
 }
 
 /* ---------- 1. YouTube Data API resmi (bila key tersedia) ----------
-   Sampai 5 key dari akun Google berbeda: YOUTUBE_API_KEY_1..5 (atau satu
-   YOUTUBE_API_KEYS dipisah koma). Bila satu key kena limit (quota habis /
-   429 / key tidak valid), permintaan pindah ke key berikutnya dan key itu
-   dilewati selama 10 menit. */
+   Semua key dari akun Google berbeda: YOUTUBE_API_KEY_1..N (N berapa pun yang
+   ada di env) atau satu YOUTUBE_API_KEYS dipisah koma. Bila satu key kena
+   limit (quota habis / 429 / key tidak valid), permintaan pindah ke key
+   berikutnya dan key itu dilewati selama 10 menit. Batas 5 dulu membuat key
+   ke-6 dan seterusnya tidak pernah dipakai. */
 function ytKeys() {
   const out = [], add = v => String(v || '').split(/[\s,]+/).forEach(k => { if (k && out.indexOf(k) < 0) out.push(k); });
   add(process.env.YOUTUBE_API_KEYS);
-  for (let i = 1; i <= 5; i++) add(process.env['YOUTUBE_API_KEY_' + i]);
+  Object.keys(process.env)
+    .filter(n => /^YOUTUBE_API_KEY_\d+$/.test(n))
+    .sort((a, b) => Number(a.split('_').pop()) - Number(b.split('_').pop()))
+    .forEach(n => add(process.env[n]));
   add(process.env.YOUTUBE_API_KEY);
   return out;
 }

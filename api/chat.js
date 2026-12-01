@@ -10,9 +10,20 @@ const XNEWS = require('../lib/news.js');
 const XSIG = require('../lib/signal.js');
 const XRADAR = require('../lib/radar.js');
 const XSMC = require('../lib/smc.js');
+/* Nama env untuk satu awalan: P_API_KEYS (daftar), P_API_KEY, lalu
+   P_API_KEY_1..N untuk N berapa pun yang benar-benar ada. Dulu daftarnya
+   dipatok 1..5, sehingga key ke-6 dan seterusnya yang dipasang di Vercel
+   tidak pernah dipakai dan tidak pernah muncul di Uji semua key. */
+const keyVarsOf = p => {
+  const prefix = p + '_API_KEY_', out = [p + '_API_KEYS', p + '_API_KEY'];
+  Object.keys(process.env)
+    .filter(n => n.startsWith(prefix) && /^\d+$/.test(n.slice(prefix.length)))
+    .sort((a, b) => Number(a.slice(prefix.length)) - Number(b.slice(prefix.length)))
+    .forEach(n => out.push(n));
+  return out;
+};
 const keysOf = p => {
-  const raw = [process.env[p + '_API_KEYS'] || '', process.env[p + '_API_KEY'] || '',
-    ...[1, 2, 3, 4, 5].map(i => process.env[p + '_API_KEY_' + i] || '')].join(',');
+  const raw = keyVarsOf(p).map(n => process.env[n] || '').join(',');
   return [...new Set(raw.split(/[\s,]+/).filter(Boolean))];
 };
 const cool = new Map();
@@ -22,13 +33,18 @@ const host = u => { try { return new URL(u).hostname.replace(/^www\./, ''); } ca
 
 async function rotate(name, keys, fn, errs, deadline, scope = '') {
   const now = Date.now(), c = k => cool.get(scope + k) > now;
+  /* Buang catatan kedaluwarsa supaya Map tidak tumbuh terus di server hangat. */
+  if (cool.size > 400) for (const [k, t] of cool) if (t <= now) cool.delete(k);
   const order = keys.map(k => [k, Math.random()]).sort((a, b) => (c(a[0]) - c(b[0])) || a[1] - b[1]).map(x => x[0]);
   for (const k of order) {
     if (Date.now() > deadline) break;
     try { return await fn(k); }
     catch (e) {
       errs.push(`${name} #${keys.indexOf(k) + 1}: ${msg(e)}`);
-      if (e.status === 429 || /quota|rate.?limit|exhaust/i.test(e.message)) cool.set(scope + k, Date.now() + 60000);
+      /* 402 = kredit/pembayaran habis, 400 "insufficient credit" juga bukan
+         salah kode. Tanpa ini key yang mati tetap dicoba pada setiap permintaan
+         dan key lain yang sehat tidak pernah dipakai lebih dulu. */
+      if (e.status === 429 || e.status === 402 || /quota|rate.?limit|exhaust|credit|billing|payment/i.test(e.message)) cool.set(scope + k, Date.now() + 60000);
       else if (e.status === 401 || e.status === 403) cool.set(scope + k, Date.now() + 900000); // key ditolak: istirahatkan 15 menit, pakai key lain
     }
   }
@@ -1627,7 +1643,7 @@ const OAI = [
 function entriesOf(p) {
   const out = keyEntries(p.env).map(e => {
     if (!p.needsAcct) return e;
-    const n = (/_(\d)$/.exec(e.name) || [])[1];
+    const n = (/_(\d+)$/.exec(e.name) || [])[1];
     return { ...e, acct: (n && process.env['CLOUDFLARE_ACCOUNT_ID_' + n]) || process.env.CLOUDFLARE_ACCOUNT_ID || '' };
   });
   return p.needsAcct ? out.filter(e => e.acct) : out;
@@ -2216,7 +2232,7 @@ async function worldHandler(req, res) {
 const GEN_PRINCIPLES = '\n\nPRINSIP UMUM: jawab akurat dan jujur; jangan mengarang fakta, angka, tahun, nama, kutipan, atau tautan; jika tidak yakin katakan terus terang; tetap fokus pada topik/mapel yang sedang dibahas; koreksi kekeliruan dengan sopan.';
 const keyEntries = p => {
   const out = [];
-  [p + '_API_KEYS', p + '_API_KEY', ...[1, 2, 3, 4, 5].map(i => p + '_API_KEY_' + i)].forEach(name => {
+  keyVarsOf(p).forEach(name => {
     String(process.env[name] || '').split(/[\s,]+/).filter(Boolean).forEach((k, j) => out.push({ name: j ? name + '#' + (j + 1) : name, key: k }));
   });
   const seen = new Set();
@@ -2225,6 +2241,10 @@ const keyEntries = p => {
 /* ---------- STATUS AI v2: model otomatis, uji bertahap, kunci Cloudflare per akun ---------- */
 async function pingKey(id, e, dl) {
   const t = Date.now(), msgs = [{ role: 'user', content: 'Balas hanya satu kata: OK' }], sys = 'Kamu menjawab sangat singkat.', tried = [];
+  /* Batas waktu uji sudah habis: jangan menunggu panggilan yang pasti gagal
+     lalu melaporkan key sehat sebagai rusak. Timeout panggilan di bawah juga
+     punya lantai 6 detik, jadi sisa < 3,5 detik tidak mungkin berhasil. */
+  if (dl - t < 3500) return { name: e.name, ok: false, skipped: true, ms: 0, error: 'belum diuji: batas waktu uji habis' };
   try {
     if (id === 'gemini') { const m = modelsOfBasic(id)[0], r = await callGemini(e.key, m, sys, msgs, 200, dl, 14000, { temp: 0 }); return { name: e.name, ok: !!(r && r.text), ms: Date.now() - t, model: m }; }
     if (id === 'groq') { const r = await callGroq(e.key, sys, msgs, 200, dl, { temp: 0 }); return { name: e.name, ok: !!(r && r.text), ms: Date.now() - t, model: modelsOfBasic(id)[0] }; }
@@ -2244,11 +2264,13 @@ async function aiStatusHandler(req, res) {
   const providers = await Promise.all(PROV_ORDER.map(async id => {
     const p = OAI.find(x => x.id === id), ents = p ? entriesOf(p) : keyEntries(id.toUpperCase());
     let results;
-    if (p) { results = []; for (const e of ents) { results.push(await pingKey(id, e, dl)); await sleep(700); } }   // berurutan: hindari batas permintaan per detik
+    if (p) { results = []; for (const e of ents) { results.push(await pingKey(id, e, dl)); await sleep(350); } }   // berurutan: hindari batas permintaan per detik
     else results = await Promise.all(ents.map(e => pingKey(id, e, dl)));
     const models = p ? (ents.length ? (await modelsFor(p, ents[0].key)).slice(0, 4) : []) : modelsOfBasic(id);
     const miss = p && p.needsAcct ? keyEntries(p.env).length - ents.length : 0;
-    return { id, models, keys: ents.length, ok: results.filter(r => r.ok).length, results, note: miss > 0 ? miss + ' key tanpa ' + p.env + '_ACCOUNT_ID yang cocok diabaikan' : '' };
+    /* ok dihitung dari key yang benar-benar diuji; sisanya "belum diuji" agar
+       admin tidak mengira key sehat rusak hanya karena batas waktu 52 detik. */
+    return { id, models, keys: ents.length, tested: results.filter(r => !r.skipped).length, skipped: results.filter(r => r.skipped).length, ok: results.filter(r => r.ok).length, results, note: miss > 0 ? miss + ' key tanpa ' + p.env + '_ACCOUNT_ID yang cocok diabaikan' : '' };
   }));
   const search = [];
   await Promise.all([['SERPER', k => serper('search', 'Indonesia', k)], ['TAVILY', k => tavily('Indonesia', k, 'umum')]].map(async ([name, fn]) => {
