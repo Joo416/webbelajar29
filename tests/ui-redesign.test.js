@@ -91,5 +91,7 @@ test('Urutan aset: v36 terakhir, modul logika setelah mesin inti', () => {
   assert.ok(calc > music, 'rb-calc.js setelah pemutar');
   assert.ok(tools > calc, 'rb-trade-tools.js setelah kalkulator');
   assert.match(INDEX, /rb-v36\.css\?v=2026/);
-  assert.match(INDEX, /rb-music\.js\?v=20261201b/);
+  /* Versi build berubah setiap kali berkas disentuh; yang penting skema ?v=
+     dipakai supaya cache peramban ikut diperbarui. */
+  assert.match(INDEX, /rb-music\.js\?v=2026/);
 });
