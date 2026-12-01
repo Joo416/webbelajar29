@@ -62,12 +62,14 @@ function lbToggleFav(lang, key) {
 }
 
 /* ---------- audio ---------- */
-function lbSay(text, lang) {
+function lbSay(text, lang, slow) {
   try {
     if (!('speechSynthesis' in window)) { lbToast('Browser ini tidak mendukung suara.'); return; }
     const u = new SpeechSynthesisUtterance(String(text));
     u.lang = lang === 'jp' ? 'ja-JP' : 'en-US';
-    u.rate = lang === 'jp' ? 0.85 : 0.92;
+    /* `slow` dipakai tombol "lambat": lafal lebih pelan agar setiap suku kata
+       terdengar jelas, terutama untuk pembelajar pemula. */
+    u.rate = slow ? (lang === 'jp' ? 0.6 : 0.62) : (lang === 'jp' ? 0.85 : 0.92);
     const vs = speechSynthesis.getVoices() || [];
     const v = vs.filter(function (x) { return (x.lang || '').toLowerCase().indexOf(lang === 'jp' ? 'ja' : 'en') === 0; })[0];
     if (v) u.voice = v;
@@ -76,6 +78,70 @@ function lbSay(text, lang) {
   } catch (e) { lbToast('Suara tidak tersedia: ' + e.message); }
 }
 function lbSayEl(el) { lbSay(el.getAttribute('data-w'), el.getAttribute('data-l')); }
+function lbSaySlowEl(el) { lbSay(el.getAttribute('data-w'), el.getAttribute('data-l'), true); }
+function lbAudioSlowBtn(w, lang) {
+  return '<button type="button" class="lb-audio" data-w="' + lbEsc(w) + '" data-l="' + lang + '" onclick="event.stopPropagation();lbSaySlowEl(this)" aria-label="Dengarkan pelan" title="Dengarkan pelan">🐢</button>';
+}
+
+/* ---------- daftar kata yang belum dikuasai ---------- */
+function lbMiss(lang) { return lbLoad('miss_' + lang, []); }
+function lbMissAdd(lang, item) {
+  if (!item || !item.say || !item.ans) return;
+  const a = lbMiss(lang).filter(function (x) { return x.say !== item.say; });
+  a.unshift({ say: item.say, ans: item.ans, extra: item.extra || '', key: item.key || '' });
+  lbStore('miss_' + lang, a.slice(0, 40));
+}
+function lbMissDrop(lang, say) {
+  lbStore('miss_' + lang, lbMiss(lang).filter(function (x) { return x.say !== say; }));
+}
+function lbReviewStart() {
+  const lang = LB.lang, pool = lbMiss(lang);
+  if (!pool.length) { lbToast('Belum ada kata yang perlu diulang.'); return; }
+  const item = pool[Math.floor(Math.random() * pool.length)];
+  const all = lbListenPool(lang), used = {}, others = [];
+  used[item.ans] = 1;
+  lbShuffle(all).forEach(function (x) {
+    if (others.length >= 3 || used[x.ans]) return;
+    used[x.ans] = 1; others.push(x.ans);
+  });
+  const opts = lbShuffle([item.ans].concat(others));
+  LB.review = { lang: lang, item: item, opts: opts, picked: -1, ok: false, n: 0, score: 0 };
+  lbRender();
+  setTimeout(function () { lbSay(item.say, lang); }, 200);
+}
+function lbReviewPick(i) {
+  const R = LB.review; if (!R || R.picked >= 0) return;
+  R.picked = i;
+  R.ok = R.opts[i] === R.item.ans;
+  R.n++;
+  if (R.ok) {
+    R.score++;
+    lbMissDrop(R.lang, R.item.say);
+  }
+  lbAward(R.lang, R.ok ? 10 : 2, R.ok);
+  lbRender();
+}
+function lbReviewNext() { LB.review = null; lbReviewStart(); }
+function lbReviewCard() {
+  const lang = LB.lang, pool = lbMiss(lang);
+  const R = LB.review && LB.review.lang === lang ? LB.review : null;
+  if (!pool.length && !R) return '';
+  if (!R) {
+    return '<div class="card lb-panel"><div class="lb-panel-head"><div><div class="lb-eyebrow">Ulangi</div><h3>Kata yang belum kamu kuasai</h3></div><span class="lb-count">' + pool.length + '</span></div>'
+      + '<div class="mut small">Setiap jawaban salah dari latihan dikumpulkan di sini. Jawab benar sekali untuk menghapusnya dari daftar.</div>'
+      + '<button class="btn full" style="margin-top:10px" onclick="lbReviewStart()">🔁 Ulangi ' + pool.length + ' kata</button></div>';
+  }
+  return '<div class="card lb-panel"><div class="lb-panel-head"><div><div class="lb-eyebrow">Ulangi</div><h3>Dengar, lalu pilih artinya</h3></div><span class="lb-count">benar ' + R.score + '/' + R.n + '</span></div>'
+    + '<div class="lb-cta-row" style="margin-bottom:8px"><button type="button" class="btn alt" onclick="lbSay(LB.review.item.say, LB.review.lang)">🔊 Putar</button>'
+    + '<button type="button" class="btn alt" onclick="lbSay(LB.review.item.say, LB.review.lang, true)">🐢 Lambat</button></div>'
+    + R.opts.map(function (o, i) {
+      const cls = R.picked < 0 ? '' : o === R.item.ans ? ' ok' : i === R.picked ? ' no' : '';
+      return '<button type="button" class="lb-opt' + cls + '" onclick="lbReviewPick(' + i + ')">' + lbEsc(o) + '</button>';
+    }).join('')
+    + (R.picked >= 0 ? '<div class="lb-feedback ' + (R.ok ? 'ok' : 'no') + '" style="margin-top:10px"><b>' + (R.ok ? '✅ Benar — dihapus dari daftar' : '❌ Belum tepat') + '</b><div class="small" style="margin-top:4px">' + lbEsc(R.item.say) + ' — ' + lbEsc(R.item.ans) + '</div></div>'
+      + (lbMiss(lang).length ? '<button class="btn full" style="margin-top:8px" onclick="lbReviewNext()">Kata berikutnya ▶</button>' : '<div class="mut small" style="margin-top:8px">Daftar ulang selesai. Kerjakan latihan baru untuk menambah kata.</div>') : '')
+    + '</div>';
+}
 function lbSayAll(i) {
   const v = LB_VERBS[i]; if (!v) return;
   try {
@@ -406,6 +472,7 @@ function lbRender() {
   }[lang];
   const f = V && V[tab];
   box.innerHTML = f ? f() : lbNeed(lang);
+  if (tab === 'quiz') box.insertAdjacentHTML('beforeend', lbReviewCard());
   document.querySelectorAll('[data-lbtab]').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-lbtab') === tab); });
   if (lang === 'en' && tab === 'verbs' && LB.eDetail >= 0) { lbEnIPA(LB.eDetail); lbEnEx(LB.eDetail); }
 }
@@ -477,6 +544,14 @@ function lbJqPick(k) {
   const q = LB.jq; if (!q || q.done) return;
   q.pick = k; q.ok = k === q.answer; q.done = true;
   if (q.ok) q.score = (q.score || 0) + 1;
+  else {
+    const it = q.item || {};
+    const pair = q.mode === 'kana' ? { say: it.k, ans: it.r }
+      : q.mode === 'kanji' ? { say: it.k, ans: it.arti }
+        : { say: it.k, ans: it.a };
+    pair.key = q.mode + ':' + it.k;
+    lbMissAdd('jp', pair);
+  }
   lbAward('jp', q.ok ? 10 : 2, q.ok);
   lbMarkMastery('jp', q.mode + ':' + q.item.k + ((q.mode === 'vocab' || q.mode === 'vocabRev') ? '|' + (q.item.a || '') : ''), q.ok);
   lbRender();
@@ -1656,6 +1731,7 @@ function lbListenPick(i) {
   const L = LB.listen; if (!L || L.picked >= 0) return;
   L.picked = i; L.ok = L.opts[i] === L.item.ans;
   if (L.ok) L.score++;
+  else lbMissAdd(L.lang, L.item);
   lbAward(L.lang, L.ok ? 8 : 2, L.ok);
   lbMarkMastery(L.lang, L.item.key, L.ok);
   lbRender();
@@ -1665,7 +1741,8 @@ function lbListen() {
   const head = '<div class="card lb-panel"><div class="lb-panel-head"><div><div class="lb-eyebrow">Latihan mendengar</div><h3>Dengar, lalu pilih artinya</h3></div><span class="lb-count">' + (L ? 'benar ' + L.score + '/' + L.n : 'siap') + '</span></div>' +
     '<div class="mut small">Kata diucapkan memakai suara browser. Jika belum terdengar, tekan tombol putar lagi dan pastikan volume perangkat menyala.</div>';
   if (!L) return head + '<div class="lb-empty"><div class="lb-empty-ico">🎧</div><b>Mulai latihan dengar</b><div class="mut small">Empat pilihan arti, satu kata yang diucapkan.</div></div><button class="btn full" onclick="lbListenStart()">▶ Mulai</button></div>';
-  return head + '<button type="button" class="lb-play" onclick="lbListenReplay()" aria-label="Putar ulang suara">🔊<span class="small" style="font-size:.72rem">ketuk untuk memutar ulang</span></button>' +
+  return head + '<div class="lb-cta-row" style="margin-bottom:8px"><button type="button" class="lb-play" onclick="lbListenReplay()" aria-label="Putar ulang suara">🔊<span class="small" style="font-size:.72rem">ketuk untuk memutar ulang</span></button>'
+    + '<button type="button" class="btn alt" onclick="lbSay(LB.listen.item.say, LB.listen.lang, true)">🐢 Lambat</button></div>' +
     L.opts.map(function (o, i) {
       const cls = L.picked < 0 ? '' : o === L.item.ans ? ' ok' : i === L.picked ? ' no' : '';
       return '<button type="button" class="lb-opt' + cls + '" onclick="lbListenPick(' + i + ')">' + lbEsc(o) + '</button>';
@@ -1698,6 +1775,7 @@ function lbWriteCheck() {
   const want = [W.item.answer].concat(W.lang === 'jp' ? [W.item.extra || '', lbRomaji(W.item.answer)] : []).map(norm).filter(Boolean);
   W.checked = true; W.ok = want.indexOf(norm(raw)) >= 0;
   if (W.ok) W.score++;
+  else lbMissAdd(W.lang, { say: W.item.answer, ans: W.item.prompt, extra: W.item.extra, key: W.item.key });
   lbAward(W.lang, W.ok ? 10 : 2, W.ok);
   lbMarkMastery(W.lang, W.item.key, W.ok);
   lbRender();

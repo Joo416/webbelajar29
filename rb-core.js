@@ -235,6 +235,10 @@ const RB26 = {
   boardCat: 's',
   online: null
 };
+/* `const` di skrip klasik tidak menjadi properti window, padahal modul lain
+   (rb-home-insight.js) membaca window.RB26 untuk state kalender dan timer jam.
+   Tanpa baris ini window.RB26 undefined, jam dunia berhenti di "--:--:--". */
+if (typeof window !== 'undefined') window.RB26 = RB26;
 function rb26$id(id) { return document.getElementById(id); }
 function rb26Safe(v) { return String(v == null ? '' : v).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
 function rb26Store(k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, String(v)); } catch (e) { } return null; }
@@ -333,8 +337,8 @@ function homeBase() {
   }
   if (S.sec === 'trading') {
     S.mapel = 'Trading';
-    if (['xau', 'radar', 'signal', 'alchemist', 'tutor', 'jurnal'].indexOf(S.tab) < 0) S.tab = 'xau';
-    const T = [['xau', '📰 News Analisis'], ['radar', '🛰️ Radar 30m'], ['signal', '🎯 Signal Entry'], ['alchemist', '🧪 Strategi Alchemist'], ['tutor', '💬 Tutor'], ['jurnal', '📒 Jurnal']];
+    if (['xau', 'warta', 'radar', 'signal', 'alchemist', 'tutor', 'jurnal'].indexOf(S.tab) < 0) S.tab = 'xau';
+    const T = [['xau', '📰 News Analisis'], ['radar', '🛰️ Radar 30m'], ['signal', '🎯 Signal Entry'], ['alchemist', '🧪 Strategi Alchemist'], ['warta', '📰 News Wartaeconomi'], ['tutor', '💬 Tutor'], ['jurnal', '📒 Jurnal']];
     $('app').innerHTML = '<div class="stabs">' + T.map(function (x) {
       return '<button class="' + (S.tab === x[0] ? 'on' : '') + '" onclick="S.tab=\'' + x[0] + '\';home()">' + x[1] + '</button>';
     }).join('') + '</div><div id="pane"></div>';
@@ -359,6 +363,7 @@ function pane() {
     buat: pBuat, bank: pBank,
     jurnal: (typeof pJurnal === 'function' ? pJurnal : pLatihan),
     xau: (typeof pXauNews === 'function' ? pXauNews : pLatihan),
+    warta: (typeof pWarta === 'function' ? pWarta : pXauNews),
     radar: (typeof pRadar === 'function' ? pRadar : pXauNews),
     signal: (typeof pSignalEntry === 'function' ? pSignalEntry : pXauNews),
     alchemist: (typeof pAlchemist === 'function' ? pAlchemist : pXauNews)

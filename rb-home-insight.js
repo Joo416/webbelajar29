@@ -438,14 +438,16 @@
       }).join('') + '</div>';
   }
 
+  /* Timer disimpan di modul ini, bukan hanya di window.RB26: bila RB26 tidak
+     terbaca (mis. skrip dimuat ulang sebagian), jam tetap berdetak. */
+  var clockTimer = 0;
   function startClocks() {
-    var RB26 = window.RB26;
-    if (!RB26) return;
-    clearInterval(RB26.clockTimer);
+    clearInterval(clockTimer);
+    clockTimer = 0;
     function parseKey(k) { var p = String(k).split('-').map(Number); return new Date(p[0], p[1] - 1, p[2]); }
     var tick = function () {
       var els = document.querySelectorAll('[data-rbz]');
-      if (!els.length) { clearInterval(RB26.clockTimer); RB26.clockTimer = 0; return; }
+      if (!els.length) { clearInterval(clockTimer); clockTimer = 0; return; }
       var now = new Date(), localKey = dayKey(now);
       var st = marketState(now);
       els.forEach(function (el) {
@@ -474,7 +476,8 @@
       }
     };
     tick();
-    RB26.clockTimer = setInterval(tick, 1000);
+    clockTimer = setInterval(tick, 1000);
+    if (window.RB26) window.RB26.clockTimer = clockTimer;
   }
 
   /* ---------- sambungkan tanpa mengubah mesin latihan ---------- */

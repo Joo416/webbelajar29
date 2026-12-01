@@ -939,6 +939,20 @@
     if (RBM.cinema && RBM.full) window.rbMusicFull();
     RBM.panel.classList.toggle('cinema', RBM.cinema);
     document.documentElement.classList.toggle('rbm-cinema-on', RBM.cinema);
+    /* Bioskop = benar-benar satu layar: pakai Fullscreen API bila tersedia.
+       Bila ditolak (mis. iframe/izin perangkat), tata letak bioskop CSS sudah
+       memenuhi viewport, jadi tampilan tetap penuh. */
+    try {
+      if (RBM.cinema) {
+        if (RBM.panel.requestFullscreen && !document.fullscreenElement) {
+          var req = RBM.panel.requestFullscreen();
+          if (req && req.catch) req.catch(function () { });
+        }
+      } else if (document.fullscreenElement && document.exitFullscreen) {
+        var ex = document.exitFullscreen();
+        if (ex && ex.catch) ex.catch(function () { });
+      }
+    } catch (e) { }
     var b = $('rbm-cinemabtn');
     if (b) {
       b.setAttribute('aria-pressed', RBM.cinema ? 'true' : 'false');
@@ -1347,6 +1361,15 @@
   window.addEventListener('pagehide', function () { sessSave(); });
 
   document.addEventListener('fullscreenchange', function () {
+    /* Keluar dari layar penuh (Esc/gestur) juga mengakhiri mode bioskop
+       supaya tidak tersisa lapisan gelap yang menutupi halaman. */
+    if (!document.fullscreenElement && RBM.cinema) {
+      RBM.cinema = false;
+      if (RBM.panel) RBM.panel.classList.remove('cinema', 'hideui');
+      document.documentElement.classList.remove('rbm-cinema-on');
+      var cb = $('rbm-cinemabtn');
+      if (cb) { cb.setAttribute('aria-pressed', 'false'); cb.setAttribute('title', 'Mode bioskop'); }
+    }
     if (!document.fullscreenElement && RBM.full) {
       RBM.full = false;
       if (RBM.panel) RBM.panel.classList.remove('full');

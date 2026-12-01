@@ -290,7 +290,10 @@ function rbRestoreUi(){
 }
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const fmt=t=>esc(t).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/\[\[(.+?)\|(https?:[^\]\s]+)\]\]/g,'<a href="$2" target="_blank" rel="noopener" style="color:var(--b)">$1</a>').replace(/\n/g,'<br>');
+/* Rumus dari AI sering berbentuk LaTeX (\frac, ^{2}, \sqrt). rb-math.js
+   merapikannya dulu supaya pembahasan matematika terbaca, bukan tampil
+   sebagai kode mentah. */
+const fmt=t=>{const h=esc(t);const m=(typeof window!=='undefined'&&typeof window.rbMathFmt==='function')?window.rbMathFmt(h):h;return m.replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/\[\[(.+?)\|(https?:[^\]\s]+)\]\]/g,'<a href="$2" target="_blank" rel="noopener" style="color:var(--b)">$1</a>').replace(/\n/g,'<br>')};
 const shuffle=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
 const isUmum=()=>S.mapel.startsWith('Umum');
 
@@ -2770,22 +2773,27 @@ input,select,textarea{background:var(--field)}
 <script src="bahasa-jp-data.js?v=20261121a"></script>
 <script src="bahasa-jp-data2.js?v=20261121a"></script>
 <script src="bahasa-jp-grammar.js?v=20261121a"></script>
-<script src="bahasa.js?v=20261130c"></script>
-<script src="rb-core.js?v=20261130f"></script>
-<script src="rb-content.js?v=20261122h"></script>
+<script src="bahasa.js?v=20261201c"></script>
+<script src="rb-math.js?v=20261201c"></script>
+<script src="rb-core.js?v=20261201c"></script>
+<script src="rb-content.js?v=20261201c"></script>
 <script src="rb-ui.js?v=20261130h"></script>
 <script src="rb-alch.js?v=20261122h"></script>
 <script src="rb-alch-live.js?v=20261122h"></script>
 <script src="rb-v33.js?v=20261121a"></script>
 <script src="rb-xau.js?v=20261128g"></script>
+<script src="rb-warta.js?v=20261201c"></script>
 <script src="rb-admin.js?v=20261130f"></script>
 <script src="rb-fav.js?v=20261130c"></script>
-<script src="rb-music.js?v=20261201b"></script>
+<script src="rb-music.js?v=20261201c"></script>
 <script src="rb-calc.js?v=20261201a"></script>
-<script src="rb-home-insight.js?v=20261201b"></script>
+<script src="rb-home-insight.js?v=20261201c"></script>
+<script src="rb-focus.js?v=20261201c"></script>
 <script src="rb-learn-eval.js?v=20261201a"></script>
 <script src="rb-trade-tools.js?v=20261201b"></script>
 <link rel="stylesheet" href="rb-v35.css?v=20261130h">
-<link rel="stylesheet" href="rb-v36.css?v=20261201a">
+<link rel="stylesheet" href="rb-v36.css?v=20261201c">
+<link rel="stylesheet" href="rb-focus.css?v=20261201c">
+<link rel="stylesheet" href="rb-v37.css?v=20261201c">
 </body>
 </html>

@@ -1,0 +1,76 @@
+/* ==========================================================================
+   RB v39 — lapisan akhir: penyempurnaan visual + tab News Wartaeconomi.
+   Dimuat paling akhir. Hanya warna, jarak, tipografi, dan transisi ringan
+   (transform/opacity) supaya tetap lancar di perangkat kelas bawah.
+   Tidak mengubah markup maupun tata letak dasar.
+   ========================================================================== */
+
+/* ---------- ritme & permukaan ---------- */
+.card { border-radius: 16px; }
+.rb-hero { border-radius: 18px; }
+.rb-card-head h3 { letter-spacing: -.012em; }
+.rb-note { max-width: 74ch; }
+h1, h2, h3 { text-wrap: balance; }
+p, .rb-note, .exp { text-wrap: pretty; }
+
+/* ---------- kontrol ---------- */
+.btn {
+  transition: transform .12s ease, background .16s ease, border-color .16s ease, color .16s ease;
+  will-change: transform;
+}
+.btn:hover { transform: translateY(-1px); }
+.btn:active { transform: translateY(1px); }
+.btn:disabled { transform: none; }
+.x { transition: background .14s ease, color .14s ease; }
+input, select, textarea { transition: border-color .15s ease, box-shadow .15s ease; }
+input:focus, select:focus, textarea:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+.stabs button.on { background: var(--accent-soft); color: var(--accent); border-color: transparent; }
+
+/* ---------- detail kecil ---------- */
+::selection { background: var(--accent-soft); color: var(--tx); }
+* { scrollbar-width: thin; scrollbar-color: var(--line2) transparent; }
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-thumb {
+  background: var(--line2); border-radius: 8px;
+  border: 3px solid transparent; background-clip: content-box;
+}
+.rb-table tbody tr:hover { background: var(--field); }
+.rb-kpi { border-radius: 12px; }
+.rb-muted-box { border-radius: 12px; }
+
+/* ---------- musik: umpan balik halus saat lagu berjalan ---------- */
+.rbm-frame { transition: box-shadow .5s ease; }
+.rbm.playing .rbm-frame {
+  box-shadow: 0 0 0 1px var(--accent-soft), 0 24px 60px -34px rgba(224, 161, 114, .55);
+}
+.rbm.cinema .rbm-win { background: #000; }
+
+/* ---------- News Wartaeconomi ---------- */
+.warta-list { display: flex; flex-direction: column; margin-top: 10px; }
+.warta-item { display: block; padding: 12px 0; }
+.warta-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.warta-title {
+  color: var(--tx); font-weight: 700; font-size: .9rem; line-height: 1.45;
+  text-decoration: none;
+}
+.warta-title:hover { color: var(--accent); }
+.warta-flag {
+  display: inline-block; margin-top: 6px; padding: 2px 8px;
+  font-size: .6rem; font-weight: 700; letter-spacing: .05em; text-transform: uppercase;
+  color: var(--ok); border: 1px solid rgba(94, 201, 160, .42); border-radius: 999px;
+}
+.warta-item .exp { margin-top: 8px; }
+
+@media (max-width: 640px) {
+  .warta-head { flex-direction: column; gap: 4px; }
+  .btn:hover { transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .btn, .rbm-frame, input, select, textarea { transition: none; }
+  .btn:hover, .btn:active { transform: none; }
+}

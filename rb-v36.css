@@ -334,7 +334,18 @@ html[data-theme="light"] .rb-day.l4 { background: color-mix(in srgb, var(--accen
   border-bottom: var(--hair); font-weight: 700;
 }
 .rb-table td { border-bottom: var(--hair); padding: 8px 10px; }
-.item { padding: 9px 0; border-bottom: var(--hair); font-size: .82rem; }
+.item { padding: 9px 0; border-bottom: var(--hair); font-size: .82rem; color: var(--tx-soft); }
+/* Label kiri (mis. tanggal di "14 hari terakhir") dulu tampak tenggelam di
+   latar gelap. Warna teks utama + bobot 600 membuatnya terbaca tanpa
+   mengalahkan angka penting di kanan. */
+.item > span:first-child { color: var(--tx); font-weight: 600; }
+.item > span:first-child .small,
+.item > span:first-child .mut { font-weight: 500; }
+.v21-target { color: var(--tx-soft); }
+.v21-target > span { color: var(--tx); font-weight: 650; }
+.rb-clock span, .rb-clock u { color: var(--tx-soft); }
+.rb-clock b { color: var(--tx); }
+.rb-clock.on u { color: var(--ok); }
 .item:last-child { border-bottom: 0; }
 .v21-rank { border-bottom: var(--hair); padding: 8px 0; }
 .v21-rank.me { outline: 1px solid var(--accent); outline-offset: -1px; border-radius: 6px; padding-inline: 6px; }

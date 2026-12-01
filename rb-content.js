@@ -8,7 +8,7 @@
 /* ==========================================================================
    1. BELAJAR SOAL
    ========================================================================== */
-const BSO = { bank: [], view: 'daftar', q: '', lv: '', type: '', open: {}, sel: {}, flash: 0, flip: false, loaded: false, loading: false };
+const BSO = { bank: [], view: 'daftar', q: '', lv: '', type: '', open: {}, sel: {}, reveal: {}, flash: 0, flip: false, loaded: false, loading: false };
 
 function bsoTag(t) {
   if (!t) return 'Pilihan ganda';
@@ -115,10 +115,16 @@ function bsoItemHtml(x) {
     + '<button class="x" type="button" onclick="bsoOpen(\'' + rb26Safe(id) + '\')">' + (open ? '▲' : '▼') + '</button></div>'
     + (open ? '<div id="bsob_' + rb26Safe(id) + '">'
       + (x.teks ? '<div class="exp" style="margin-bottom:8px"> ' + fmt(x.teks) + '</div>' : '')
-      + bsoKeyHtml(x)
-      + '<div class="rb-toolbar" style="margin-bottom:0"><button class="btn alt" type="button" onclick="bsoExplain(\'' + rb26Safe(id) + '\')">💡 Jelaskan & cara berpikir</button>'
-      + '<button class="btn alt" type="button" onclick="bsoAskTutor(\'' + rb26Safe(id) + '\')">💬 Tanya Tutor</button></div>'
-      + '<div id="bsoai_' + rb26Safe(id) + '"></div></div>' : '') + '</div>';
+      + (BSO.reveal[id]
+        ? bsoKeyHtml(x)
+          + '<div class="rb-toolbar" style="margin-bottom:0">'
+          + '<button class="btn alt" type="button" onclick="bsoExplain(\'' + rb26Safe(id) + '\')">💡 Jelaskan & cara berpikir</button>'
+          + '<button class="btn alt" type="button" onclick="bsoAskTutor(\'' + rb26Safe(id) + '\')">💬 Tanya Tutor</button></div>'
+          + '<div id="bsoai_' + rb26Safe(id) + '"></div>'
+          + '<button class="btn alt full" type="button" onclick="bsoReveal(\'' + rb26Safe(id) + '\')">🙈 Sembunyikan jawaban</button>'
+        : '<div class="rb-muted-box">Jawaban dan pembahasan disembunyikan. Pikirkan dulu, lalu buka saat siap.</div>'
+          + '<button class="btn full" type="button" onclick="bsoReveal(\'' + rb26Safe(id) + '\')">👁️ Tampilkan jawaban</button>')
+      + '</div>' : '') + '</div>';
 }
 function bsoRenderCard(box, rows) {
   if (!rows.length) { box.innerHTML = '<div class="card mut small">Tidak ada soal untuk filter ini.</div>'; return; }
@@ -141,6 +147,7 @@ function bsoSetView(v) {
   pSoal();
 }
 function bsoOpen(id) { BSO.open[id] = !BSO.open[id]; bsoRender(); }
+function bsoReveal(id) { BSO.reveal[id] = !BSO.reveal[id]; bsoRender(); }
 function bsoSel(id, on) { BSO.sel[id] = !!on; bsoRender(); }
 function bsoAll(on) { bsoRows().forEach(function (x) { BSO.sel[x.id] = !!on; }); bsoRender(); }
 function bsoFlash(d) {
@@ -267,6 +274,8 @@ async function bsoGenInline() {
     if (!saved.length) throw new Error('Tidak ada soal valid yang bisa disimpan');
     BSO.bank = saved.concat(BSO.bank);
     BSO.loaded = true;
+    BSO.flip = false;
+    BSO.reveal = {};
     bsoRender();
     if (box) box.innerHTML = '✅ ' + saved.length + ' soal tersimpan dan siap dipelajari.';
     if (typeof v21Toast === 'function') v21Toast(saved.length + ' soal baru ditambahkan');

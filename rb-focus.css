@@ -1,0 +1,56 @@
+/* ==========================================================================
+   RB — MODE FOKUS: kartu di Beranda + pil waktu mengambang.
+   Ringan: tanpa blur/gradient berat, hanya warna tema dan satu transisi.
+   ========================================================================== */
+.rbf-card { display: grid; gap: 4px; }
+.rbf-badge {
+  font-size: .64rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase;
+  color: var(--mut); border: 1px solid var(--line); border-radius: 999px; padding: 3px 9px;
+}
+.rbf-main { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; margin: 4px 0 2px; }
+.rbf-time {
+  font-variant-numeric: tabular-nums; font-size: 2.5rem; font-weight: 800;
+  letter-spacing: -.04em; line-height: 1; color: var(--tx);
+}
+.rbf-phase { font-size: .9rem; font-weight: 700; color: var(--tx); margin-bottom: 2px; }
+.rbf-presets, .rbf-controls { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.rbf-presets { margin-top: 10px; }
+.rbf-controls { margin-top: 8px; }
+.rbf-controls .btn { min-height: 38px; padding: 8px 14px; }
+.rbf-cfgwrap { margin-top: 6px; }
+.rbf-cfgwrap > summary { cursor: pointer; color: var(--b); padding: 6px 0; list-style: none; }
+.rbf-cfgwrap > summary::-webkit-details-marker { display: none; }
+.rbf-cfg {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 8px; margin-top: 6px;
+}
+.rbf-cfg label { margin: 0; font-size: .68rem; }
+.rbf-cfg input { min-height: 34px; padding: 4px 8px; font-size: .82rem; }
+.rbf-checks { display: flex; gap: 14px; flex-wrap: wrap; margin-top: 10px; }
+.rbf-check {
+  display: inline-flex; align-items: center; gap: 7px; margin: 0;
+  font-size: .74rem; color: var(--tx-soft); cursor: pointer;
+}
+.rbf-check input { width: 16px; height: 16px; min-height: 0; }
+
+.rbf-pill {
+  position: fixed; right: 14px; top: 84px; z-index: 130;
+  display: inline-flex; align-items: center; gap: 6px;
+  min-height: 36px; padding: 6px 12px;
+  border-radius: 999px; border: 1px solid var(--line2);
+  background: var(--card2); color: var(--tx);
+  font: inherit; font-size: .8rem; font-weight: 750;
+  font-variant-numeric: tabular-nums; cursor: pointer;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, .22);
+}
+.rbf-pill.on { border-color: var(--accent); }
+.rbf-pill.rest { border-color: var(--ok); color: var(--ok); }
+.rbf-pill[hidden] { display: none; }
+
+@media (max-width: 640px) {
+  .rbf-time { font-size: 2.1rem; }
+  .rbf-pill { top: auto; bottom: calc(126px + env(safe-area-inset-bottom)); right: 10px; font-size: .76rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rbf-pill { transition: none; }
+}
