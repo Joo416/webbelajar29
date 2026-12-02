@@ -1,0 +1,472 @@
+/* ==========================================================================
+   RB v38 — "Mineral Dusk"
+   Lapisan visual terakhir untuk seluruh halaman (login memakai bahasa yang
+   sama di file sendiri). Arah: malam mineral hangat — dasar tinta biru-arang,
+   aksen tanah liat, dan kilau jade tipis. Kedalaman dibuat dari gradient
+   statis + garis rambut, bukan blur besar, supaya tetap ringan di perangkat
+   kelas bawah. Tidak mengubah markup maupun logika.
+   ========================================================================== */
+
+:root {
+  --bg: #080b11;
+  --bg2: #0c1119;
+  --card: #101722;
+  --card2: #161e2b;
+  --field: #0b1119;
+  --fig: #0a0f16;
+  --line: rgba(255, 255, 255, .075);
+  --line2: rgba(255, 255, 255, .17);
+  --tx: #eef1f7;
+  --mut: #9aa6b8;
+  --a: #e6a97c;
+  --b: #e6a97c;
+  --bad: #7d8796;
+  --accent: #e6a97c;
+  --accent2: #cf8b5b;
+  --accent-soft: rgba(230, 169, 124, .13);
+  --ok: #57cca4;
+  --ok-soft: rgba(87, 204, 164, .12);
+  --no: #f0807f;
+  --no-soft: rgba(240, 128, 127, .12);
+  --warn: #e9c07c;
+  --warn-soft: rgba(233, 192, 124, .12);
+  --warn-line: rgba(233, 192, 124, .30);
+  --gold: #e9c07c;
+  --btn-tx: #1b1209;
+  --nav: rgba(9, 13, 19, .78);
+  --shadow: 0 1px 2px rgba(0, 0, 0, .45), 0 24px 48px -40px rgba(0, 0, 0, .95);
+  --rb-max: 1080px;
+  --rb-surface: linear-gradient(168deg, #131b27 0%, #101722 44%, #0d141d 100%);
+  --rb-glow: radial-gradient(620px 300px at 92% -24%, rgba(230, 169, 124, .20), transparent 68%);
+  color-scheme: dark;
+}
+
+html[data-theme="light"] {
+  --bg: #f5f2ec;
+  --bg2: #fbf9f4;
+  --card: #fffefb;
+  --card2: #f2eee6;
+  --field: #f8f5ef;
+  --fig: #fffefb;
+  --line: rgba(38, 32, 25, .10);
+  --line2: rgba(38, 32, 25, .20);
+  --tx: #1b1a17;
+  --mut: #68635a;
+  --a: #a75a2e;
+  --b: #a75a2e;
+  --bad: #8b8579;
+  --accent: #a75a2e;
+  --accent2: #8d4823;
+  --accent-soft: rgba(167, 90, 46, .10);
+  --ok: #1c7a5c;
+  --ok-soft: rgba(28, 122, 92, .10);
+  --no: #b5383a;
+  --no-soft: rgba(181, 56, 58, .09);
+  --warn: #8a6116;
+  --warn-soft: rgba(138, 97, 22, .09);
+  --warn-line: rgba(138, 97, 22, .24);
+  --gold: #8a6116;
+  --btn-tx: #fffdf9;
+  --nav: rgba(250, 247, 241, .82);
+  --shadow: 0 1px 2px rgba(40, 34, 25, .05), 0 20px 42px -38px rgba(40, 34, 25, .5);
+  --rb-surface: linear-gradient(168deg, #ffffff 0%, #fffdf9 52%, #fbf8f2 100%);
+  --rb-glow: radial-gradient(620px 300px at 92% -24%, rgba(167, 90, 46, .12), transparent 68%);
+  color-scheme: light;
+}
+
+/* ---------- latar berlapis ---------- */
+html { background: var(--bg); }
+body {
+  background-color: var(--bg) !important;
+  background-image:
+    radial-gradient(rgba(255, 255, 255, .045) 1px, transparent 1px),
+    radial-gradient(1100px 620px at 8% -14%, rgba(230, 169, 124, .17), transparent 62%),
+    radial-gradient(900px 540px at 96% -4%, rgba(70, 150, 158, .14), transparent 62%),
+    radial-gradient(760px 620px at 50% 108%, rgba(88, 116, 164, .11), transparent 66%),
+    linear-gradient(180deg, #0a0e15 0%, var(--bg) 42%, #060910 100%) !important;
+  background-size: 26px 26px, auto, auto, auto, auto !important;
+  background-repeat: repeat, no-repeat, no-repeat, no-repeat, no-repeat !important;
+  background-attachment: scroll, fixed, fixed, fixed, fixed !important;
+}
+html[data-theme="light"] body {
+  background-image:
+    radial-gradient(rgba(38, 32, 25, .085) 1px, transparent 1px),
+    radial-gradient(1100px 620px at 6% -14%, rgba(205, 138, 82, .21), transparent 62%),
+    radial-gradient(900px 540px at 98% -4%, rgba(46, 132, 124, .12), transparent 62%),
+    radial-gradient(760px 620px at 50% 108%, rgba(120, 104, 76, .10), transparent 66%),
+    linear-gradient(180deg, #fdfbf6 0%, var(--bg) 46%, #efe9df 100%) !important;
+}
+
+/* ---------- tipografi ---------- */
+h1, h2, h3, h4, .rb-hero h2 { color: var(--tx); }
+.sub, .rb-eyebrow { letter-spacing: .15em; }
+.rb-eyebrow { color: var(--accent); }
+p, .rb-note, .exp, .note { text-wrap: pretty; }
+h1, h2, h3, .rb-card-head h3 { text-wrap: balance; }
+
+/* ---------- topbar mengambang ---------- */
+@media (min-width: 900px) {
+  .topbar {
+    background: color-mix(in srgb, var(--nav) 92%, transparent) !important;
+    -webkit-backdrop-filter: blur(16px) saturate(1.15) !important;
+    backdrop-filter: blur(16px) saturate(1.15) !important;
+    border: 1px solid var(--line) !important;
+    border-radius: 16px;
+    padding: 12px 16px !important;
+    margin-bottom: 14px;
+    box-shadow: 0 1px 0 rgba(255, 255, 255, .04) inset, 0 18px 40px -36px rgba(0, 0, 0, .9);
+  }
+}
+.logo {
+  background: linear-gradient(145deg, var(--accent), var(--accent2)) !important;
+  color: var(--btn-tx);
+  box-shadow: 0 10px 22px -16px rgba(230, 169, 124, .65), inset 0 1px 0 rgba(255, 255, 255, .35);
+  border-radius: 10px;
+}
+.rb-topmenu, .theme-btn {
+  border: 1px solid var(--line) !important;
+  background: var(--card2) !important;
+  border-radius: 11px;
+  font-weight: 650;
+  transition: border-color .16s ease, background .16s ease, transform .12s ease;
+}
+.rb-topmenu:hover, .theme-btn:hover {
+  border-color: var(--line2) !important;
+  background: var(--field) !important;
+  transform: translateY(-1px);
+}
+
+/* ---------- navigasi utama ---------- */
+.tabs {
+  background: color-mix(in srgb, var(--nav) 92%, transparent) !important;
+  -webkit-backdrop-filter: blur(18px) saturate(1.2) !important;
+  backdrop-filter: blur(18px) saturate(1.2) !important;
+  border: 1px solid var(--line) !important;
+  border-radius: 15px !important;
+  padding: 5px !important;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, .04) inset, 0 20px 40px -34px rgba(0, 0, 0, .95) !important;
+  gap: 3px !important;
+}
+.tabs button {
+  border-radius: 11px !important;
+  color: var(--mut);
+  font-weight: 650;
+}
+.tabs button:hover { background: color-mix(in srgb, var(--card2) 78%, transparent) !important; color: var(--tx) !important; }
+.tabs button.on {
+  background: linear-gradient(180deg, rgba(230, 169, 124, .22), rgba(230, 169, 124, .09)) !important;
+  color: #f7cba7 !important;
+  box-shadow: inset 0 0 0 1px rgba(230, 169, 124, .38), inset 0 1px 0 rgba(255, 255, 255, .08) !important;
+}
+html[data-theme="light"] .tabs button.on {
+  color: #8d4823 !important;
+  background: linear-gradient(180deg, rgba(167, 90, 46, .16), rgba(167, 90, 46, .07)) !important;
+  box-shadow: inset 0 0 0 1px rgba(167, 90, 46, .28) !important;
+}
+.stabs {
+  border-radius: 12px !important;
+  padding: 4px !important;
+  gap: 3px !important;
+}
+.stabs button {
+  border-radius: 9px !important;
+  font-weight: 650;
+}
+.stabs button.on {
+  background: var(--accent-soft) !important;
+  color: var(--accent) !important;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 30%, transparent) !important;
+}
+
+/* ---------- permukaan ---------- */
+.card {
+  background: var(--rb-surface) !important;
+  border: 1px solid var(--line) !important;
+  border-radius: 18px !important;
+  box-shadow: var(--shadow) !important;
+}
+@media (hover: hover) {
+  .card:hover { border-color: color-mix(in srgb, var(--line2) 72%, transparent) !important; }
+}
+.rb-card-head { border-bottom: 1px solid var(--line); }
+.rb-card-head h3::before {
+  background: linear-gradient(180deg, var(--accent), var(--accent2));
+  border-radius: 2px;
+  width: 3px;
+}
+.rb-note, .rb-muted-box, .rb-callout, .rb-term, .rb-step, .rb-q,
+.rb-accordion, .rb-cl-item, .rb-mode, .rb-tag, .rb-q-body, .hint {
+  border-radius: 12px !important;
+}
+.rb-note { border-left-color: color-mix(in srgb, var(--accent) 45%, transparent) !important; }
+
+/* ---------- hero ---------- */
+.rb-hero, .rb-hero-alch, .lb-hero, .radar-hero, .v21-hero {
+  background: var(--rb-glow), linear-gradient(152deg, #141c28 0%, #101722 52%, #0c121a 100%) !important;
+  border: 1px solid color-mix(in srgb, var(--line2) 60%, transparent) !important;
+  border-radius: 20px !important;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, .05) inset, 0 28px 56px -44px rgba(0, 0, 0, .95) !important;
+  position: relative;
+  overflow: hidden;
+}
+html[data-theme="light"] .rb-hero,
+html[data-theme="light"] .rb-hero-alch,
+html[data-theme="light"] .lb-hero,
+html[data-theme="light"] .radar-hero,
+html[data-theme="light"] .v21-hero {
+  background: radial-gradient(620px 300px at 92% -24%, rgba(167, 90, 46, .12), transparent 68%),
+    linear-gradient(152deg, #ffffff 0%, #fdf9f2 52%, #f7f1e7 100%) !important;
+}
+.rb-hero::after {
+  content: "";
+  display: block !important;
+  position: absolute;
+  top: -90px; right: -70px;
+  width: 260px; height: 260px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(230, 169, 124, .20), transparent 68%);
+  pointer-events: none;
+}
+.rb-hero-copy, .rb-hero-main, .lb-hero > * { position: relative; z-index: 1; }
+.rb-hero h2 { letter-spacing: -.032em; }
+.ring {
+  position: relative;
+  width: clamp(78px, 16vw, 96px);
+  height: clamp(78px, 16vw, 96px);
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: conic-gradient(var(--accent) calc(var(--p) * 1%), rgba(255, 255, 255, .06) 0) !important;
+  box-shadow: 0 0 0 1px var(--line), 0 18px 40px -30px rgba(230, 169, 124, .5);
+}
+.ring:before { content: ""; position: absolute; inset: 8px; border-radius: 50%; background: var(--card); }
+.ring:before { background: #0f1621 !important; }
+html[data-theme="light"] .ring:before { background: #fffdf9 !important; }
+
+/* ---------- tombol ---------- */
+.btn, button.btn {
+  background: linear-gradient(180deg, #f3bd93 0%, var(--accent) 58%, var(--accent2) 100%) !important;
+  color: var(--btn-tx) !important;
+  border: 1px solid rgba(255, 255, 255, .14) !important;
+  border-radius: 12px !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .45), 0 12px 24px -20px rgba(230, 169, 124, .85) !important;
+  font-weight: 700;
+}
+html[data-theme="light"] .btn {
+  background: linear-gradient(180deg, #b96536 0%, var(--accent) 60%, var(--accent2) 100%) !important;
+  border-color: rgba(0, 0, 0, .06) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .22), 0 10px 22px -18px rgba(167, 90, 46, .7) !important;
+}
+.btn:hover { filter: brightness(1.04); }
+.btn:active { filter: brightness(.98); }
+.btn.alt {
+  background: linear-gradient(180deg, var(--card2), var(--card)) !important;
+  color: var(--tx) !important;
+  border: 1px solid var(--line) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .05) !important;
+}
+.btn.alt:hover { border-color: var(--line2) !important; filter: none; }
+.btn.red {
+  background: var(--no-soft) !important;
+  color: var(--no) !important;
+  border: 1px solid color-mix(in srgb, var(--no) 32%, transparent) !important;
+  box-shadow: none !important;
+}
+.x {
+  background: var(--card2) !important;
+  border: 1px solid var(--line) !important;
+  border-radius: 10px !important;
+  color: var(--tx) !important;
+  font-weight: 650;
+}
+.x:hover { border-color: var(--line2) !important; background: var(--field) !important; }
+.chip, .rb-pill, .rb-tag {
+  border-radius: 999px !important;
+  background: color-mix(in srgb, var(--card2) 80%, transparent) !important;
+  border: 1px solid var(--line) !important;
+}
+
+/* ---------- kontrol ---------- */
+input, select, textarea {
+  background: var(--field) !important;
+  border: 1px solid var(--line) !important;
+  border-radius: 11px !important;
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, .22);
+}
+input:hover, select:hover, textarea:hover { border-color: color-mix(in srgb, var(--line2) 68%, transparent) !important; }
+input:focus, select:focus, textarea:focus {
+  border-color: color-mix(in srgb, var(--accent) 62%, transparent) !important;
+  box-shadow: 0 0 0 3px var(--accent-soft), inset 0 1px 2px rgba(0, 0, 0, .18) !important;
+}
+html[data-theme="light"] input, html[data-theme="light"] select, html[data-theme="light"] textarea {
+  box-shadow: inset 0 1px 2px rgba(40, 34, 25, .05);
+}
+::placeholder { color: color-mix(in srgb, var(--mut) 80%, transparent); }
+
+/* ---------- daftar & tabel ---------- */
+.item {
+  padding: 11px 12px !important;
+  border-bottom: 1px solid color-mix(in srgb, var(--line) 78%, transparent) !important;
+  border-radius: 9px;
+  transition: background .14s ease;
+}
+.item:hover { background: color-mix(in srgb, var(--field) 70%, transparent); }
+.item > span:first-child { color: var(--tx); font-weight: 600; }
+.v21-rank { border-radius: 10px; }
+.v21-rank:hover { background: color-mix(in srgb, var(--field) 60%, transparent); }
+.v21-rank.me {
+  background: linear-gradient(90deg, var(--accent-soft), transparent 92%) !important;
+  box-shadow: inset 1px 0 0 var(--accent);
+}
+.rb-table thead th, table th {
+  background: color-mix(in srgb, var(--card2) 82%, transparent) !important;
+  font-size: .69rem;
+  letter-spacing: .07em;
+  text-transform: uppercase;
+}
+.rb-table tbody tr:hover, table tbody tr:hover { background: color-mix(in srgb, var(--field) 62%, transparent); }
+.rb-kpis { border-radius: 12px !important; }
+.rb-kpi b { color: var(--tx); }
+.rb-kpi span { color: var(--mut); }
+
+/* ---------- jawaban & pembahasan ---------- */
+.opt {
+  border-radius: 13px !important;
+  background: color-mix(in srgb, var(--field) 88%, transparent) !important;
+  border: 1px solid var(--line) !important;
+}
+.opt:hover:not(:disabled) { border-color: var(--line2) !important; background: var(--card2) !important; }
+.opt.sel { border-color: var(--accent) !important; background: var(--accent-soft) !important; box-shadow: inset 0 0 0 1px var(--accent-soft); }
+.opt.ok { border-color: color-mix(in srgb, var(--ok) 60%, transparent) !important; background: var(--ok-soft) !important; }
+.opt.no { border-color: color-mix(in srgb, var(--no) 55%, transparent) !important; background: var(--no-soft) !important; }
+.exp, .note { border-radius: 12px !important; background: color-mix(in srgb, var(--card2) 74%, transparent) !important; }
+.warn { border-radius: 13px !important; }
+.bar { background: rgba(255, 255, 255, .06) !important; }
+html[data-theme="light"] .bar { background: rgba(40, 34, 25, .07) !important; }
+.bar i { background: linear-gradient(90deg, var(--accent2), #f6c69c) !important; }
+
+/* ---------- percakapan ---------- */
+.msg { border-radius: 16px; }
+.msg.user {
+  background: linear-gradient(145deg, #f0b68b, var(--accent) 78%) !important;
+  color: var(--btn-tx) !important;
+  box-shadow: 0 10px 24px -22px rgba(230, 169, 124, .9);
+}
+.msg.assistant {
+  background: color-mix(in srgb, var(--card2) 84%, transparent) !important;
+  border: 1px solid var(--line) !important;
+}
+
+/* ---------- bahasa ---------- */
+.lb-hero { padding: 18px !important; }
+.lb-hero-ico {
+  background: linear-gradient(150deg, var(--accent-soft), color-mix(in srgb, var(--accent-soft) 30%, transparent)) !important;
+  border: 1px solid color-mix(in srgb, var(--accent) 22%, transparent) !important;
+  border-radius: 14px !important;
+}
+.lb-nav, .lb-switch {
+  background: color-mix(in srgb, var(--field) 80%, transparent) !important;
+  border: 1px solid var(--line) !important;
+  border-radius: 11px !important;
+}
+.lb-nav button.on {
+  background: var(--accent-soft) !important;
+  color: var(--accent) !important;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 28%, transparent) !important;
+}
+.lb-switch button.on {
+  background: linear-gradient(180deg, #f3bd93, var(--accent)) !important;
+  color: var(--btn-tx) !important;
+}
+.lb-detail, .lb-card-face { background: color-mix(in srgb, var(--card2) 76%, transparent) !important; }
+.lb-panel { background: var(--card) !important; }
+
+/* ---------- trading ---------- */
+.radar-factor { border-radius: 10px; background: color-mix(in srgb, var(--field) 72%, transparent); }
+.sig-card, .signal-card { border-radius: 14px !important; }
+.rtt-row, .price-audit > * { border-radius: 10px; }
+
+/* ---------- news Wartaeconomi ---------- */
+.warta-item { border-bottom: 1px solid color-mix(in srgb, var(--line) 72%, transparent); }
+.warta-item:last-child { border-bottom: 0; }
+.warta-title { letter-spacing: -.008em; }
+
+/* ---------- musik ---------- */
+.rbm-scrim { background: rgba(5, 8, 12, .62) !important; }
+.rbm-win {
+  border: 1px solid color-mix(in srgb, var(--line2) 55%, transparent);
+  border-radius: 20px;
+  background: var(--rb-surface);
+  box-shadow: 0 40px 90px -50px rgba(0, 0, 0, .95);
+}
+.rbm-frame { border-radius: 16px; overflow: hidden; }
+.rbm-btn {
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  background: var(--card2);
+  transition: border-color .15s ease, background .15s ease, transform .12s ease;
+}
+.rbm-btn:hover { border-color: var(--line2); background: var(--field); }
+.rbm-btn.rbm-go { background: linear-gradient(180deg, #f3bd93, var(--accent)); color: var(--btn-tx); border-color: transparent; }
+.rbm-row {
+  border-radius: 12px;
+  border: 1px solid transparent;
+  transition: background .14s ease, border-color .14s ease;
+}
+.rbm-row:hover { background: color-mix(in srgb, var(--field) 74%, transparent); border-color: var(--line); }
+.rbm-chip { border-radius: 999px; }
+.rbm-chips .rbm-chip.on { background: var(--accent-soft); color: var(--accent); border-color: color-mix(in srgb, var(--accent) 34%, transparent); }
+.rbm.progress .rbm-progress { background: rgba(255, 255, 255, .08); }
+.rbm-progress i { background: linear-gradient(90deg, var(--accent2), #f6c69c); }
+.rbm.playing .rbm-frame { box-shadow: 0 0 0 1px var(--accent-soft), 0 30px 70px -46px rgba(230, 169, 124, .6) !important; }
+
+/* ---------- drawer & pil fokus ---------- */
+.rb-drawer { background: color-mix(in srgb, var(--card) 96%, transparent) !important; }
+.rbf-pill, .rbf-fab {
+  border: 1px solid var(--line2) !important;
+  background: color-mix(in srgb, var(--card) 92%, transparent) !important;
+  box-shadow: 0 16px 36px -30px rgba(0, 0, 0, .9);
+  border-radius: 999px;
+}
+
+/* ---------- gerak halus ---------- */
+.card, .tabs, .stabs, .btn, .x, .chip, .opt, .rbm-row { transition-timing-function: cubic-bezier(.2, .7, .3, 1); }
+.card { transition: border-color .18s ease; }
+
+/* ---------- ponsel: dok mengambang tetap rapi ---------- */
+@media (max-width: 720px) {
+  /* Latar fixed mahal saat menggulir di ponsel; biarkan ikut halaman. */
+  body { background-attachment: scroll !important; }
+  .card { border-radius: 16px !important; }
+  .rb-hero, .rb-hero-alch, .lb-hero, .radar-hero, .v21-hero { border-radius: 18px !important; }
+}
+@media (max-width: 640px) {
+  /* Ring tetap di samping judul, bukan terdorong ke baris baru. */
+  .rb-hero-main { flex-wrap: nowrap; gap: 10px; align-items: flex-start; }
+  .rb-hero-copy { flex: 1 1 0; }
+  .rb-hero .ring { width: 72px; height: 72px; margin-top: 2px; flex: 0 0 72px; }
+  .rb-hero .ring-in b { font-size: 1rem; }
+  .rb-hero .ring-in span { font-size: .6rem; }
+}
+@media (max-width: 640px) {
+  .tabs {
+    position: fixed;
+    left: 10px; right: 10px;
+    bottom: calc(10px + env(safe-area-inset-bottom));
+    margin: 0;
+    padding: 6px !important;
+    border-radius: 20px !important;
+    border: 1px solid color-mix(in srgb, var(--line2) 55%, transparent) !important;
+    background: color-mix(in srgb, var(--nav) 97%, transparent) !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+    box-shadow: 0 1px 0 rgba(255, 255, 255, .05) inset, 0 22px 48px -28px rgba(0, 0, 0, .95) !important;
+    z-index: 50;
+  }
+  .tabs button { min-height: 50px; border-radius: 15px !important; }
+  .topbar { border-bottom: 1px solid var(--line) !important; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card, .btn, .x, .tabs, .stabs, .opt, .rbm-row, .rbm-btn { transition: none !important; }
+}

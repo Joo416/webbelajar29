@@ -47,8 +47,13 @@
   let sigRetryAt = 0, sigWake = false, sigBootGen = 0;
   let chartLabelAll = false, chartTF = 'ALL';
   let chartFreshAt = 0, chartFreshBusy = false, chartHoverIdx = -1, chartRowsN = 0, chartTags = [];
+  /* Satu daftar TF untuk tombol, validasi, dan link TradingView supaya
+     pilihan chart tidak pernah berbeda antar bagian. M3/M30 didukung
+     TradingView dan handler candle. */
+  const CHART_TFS = ['ALL', 'M1', 'M3', 'M5', 'M15', 'M30', 'H1', 'H4', 'D1', 'W1'];
+  const TV_INTERVAL = { M1: '1', M3: '3', M5: '5', M15: '15', M30: '30', H1: '60', H4: '240', D1: 'D', W1: 'W' };
   try { chartLabelAll = localStorage.getItem('rb_xau_chart_labels') === 'all'; } catch (e) { }
-  try { const tf = localStorage.getItem('rb_xau_chart_tf'); if (['ALL', 'M1', 'M5', 'M15', 'H1', 'H4', 'D1', 'W1'].includes(tf)) chartTF = tf; } catch (e) { }
+  try { const tf = localStorage.getItem('rb_xau_chart_tf'); if (CHART_TFS.includes(tf)) chartTF = tf; } catch (e) { }
   let sigCd = null;
   const SIG_MODES = [['SCALPING', 'Scalping M5'], ['DAY', 'Day M5'], ['SWING', 'Swing M5']];
   const SIG_HIST_KEY = 'rb_xau_sig_hist_v2'; // cache lama tanpa akun (dimigrasi ke key per akun)
@@ -2066,9 +2071,12 @@
     if (sigData) drawChart(sigData);
   };
   window.pChartTF = function (tf) {
-    chartTF = ['ALL', 'M1', 'M5', 'M15', 'H1', 'H4', 'D1', 'W1'].includes(tf) ? tf : 'ALL';
+    chartTF = CHART_TFS.includes(tf) ? tf : 'ALL';
     try { localStorage.setItem('rb_xau_chart_tf', chartTF); } catch (e) { }
     chartHoverIdx = -1;
+    /* Widget TradingView ikut TF yang dipilih, bukan selalu M5. */
+    const host = X$('xTvHost'), frame = host && host.querySelector('iframe');
+    if (frame) frame.src = tvWidgetSrc();
     if (sigData) { paintSignal(sigData); setTimeout(function () { refreshChartCandles(true); }, 0); }
   };
   window.pChartLabels = function () {
@@ -2204,7 +2212,7 @@
       <div class="small mut" id="sigChartState" style="margin-top:6px">Menyiapkan chart…</div>
       <canvas id="xSigChart" title="Gulir untuk zoom, atau pakai tombol di bawah" style="width:100%;height:380px;display:block;margin-top:6px"></canvas>
       <div class="rb-pill-row" style="margin-top:8px;align-items:center"><button class="x" type="button" onclick="xSigZoom(-1)">🔍 Perbesar</button><span class="rb-pill" id="sigZoomLabel">${sigChartBars} candle</span><button class="x" type="button" onclick="xSigZoom(1)">🔍 Perkecil</button><button class="x" type="button" onclick="xSigZoom(0)">Reset</button><button class="x" type="button" id="sigLabelToggle" onclick="pChartLabels()">${chartLabelAll ? '🙈 Label ringkas' : '🏷️ Semua label'}</button></div>
-      <div class="rb-pill-row" style="margin-top:6px;align-items:center"><span class="small mut">Layer TF:</span>${['ALL', 'M1', 'M5', 'M15', 'H1', 'H4', 'D1', 'W1'].map(tf => `<button class="x" type="button" onclick="pChartTF('${tf}')" style="${chartTF === tf ? 'border-color:var(--b);color:var(--b)' : ''}">${tf}</button>`).join('')}<a class="x" href="https://www.tradingview.com/chart/?symbol=FOREXCOM%3AXAUUSD&interval=${chartTF === 'M1' ? '1' : chartTF === 'M15' ? '15' : chartTF === 'H1' ? '60' : chartTF === 'H4' ? '240' : chartTF === 'D1' ? 'D' : chartTF === 'W1' ? 'W' : '5'}" target="_blank" rel="noopener" style="text-decoration:none">🔗 Buka TradingView</a></div>
+      <div class="rb-pill-row" style="margin-top:6px;align-items:center"><span class="small mut">Layer TF:</span>${CHART_TFS.map(tf => `<button class="x" type="button" onclick="pChartTF('${tf}')" style="${chartTF === tf ? 'border-color:var(--b);color:var(--b)' : ''}">${tf}</button>`).join('')}<a class="x" href="https://www.tradingview.com/chart/?symbol=FOREXCOM%3AXAUUSD&interval=${TV_INTERVAL[chartTF] || '5'}" target="_blank" rel="noopener" style="text-decoration:none">🔗 Buka TradingView</a></div>
       <div class="small mut" id="sigLabelNote" style="margin-top:6px">${chartLabelAll ? 'Semua ' + nAll + ' label ditampilkan; pada chart padat beberapa label bisa berdekatan.' : 'Menampilkan ' + nShow + ' dari ' + nAll + ' label: satu per istilah + TF (maks 32), lalu yang terdekat. Tombol <b>Semua label</b> membuka seluruhnya.'} Label TF lama yang di luar window ${XE(chartTF === 'ALL' ? 'M5' : chartTF)} tampil di tepi kanan sebagai label level, bukan ditempel ke candle palsu.</div>
       <div class="rb-pill-row" style="margin-top:8px">${Object.keys(types).map(t => `<span class="rb-pill" title="${XE(chartTerm(t))}">${XE(t)}${chartTerm(t) ? ' · ' + XE(chartTerm(t)) : ''} · ${types[t]}</span>`).join('')}</div>
       <div class="small mut" style="margin-top:6px">Setiap istilah membawa TF asalnya (mis. <b>BOS M5</b>, <b>FVG M15</b>, <b>OB H4</b>, <b>PDH D1</b>, <b>WO W1</b>) dan titik penanda memakai timestamp candle asal dari server—bukan candle terdekat yang kebetulan menyentuh harga. Eksekusi tetap <b>entry M5</b>; HTF hanya konteks/POI. Candle ${XE(chartTF === 'ALL' ? 'M5' : chartTF)} dari ${j.freshness ? XE(j.freshness.candleSource) : 'TradingView'}; semua dihitung ulang dari candle terbaru dan di-anchor ke harga TradingView (${j.chart ? XE(j.chart.anchor) : '—'}). Semua label digambar langsung di chart halaman ini dan mengikuti harga real-time; tidak ada ekspor/download. Istilah memakai glosarium yang sama dengan mesin: BOS/RBS-SBR, CHoCH (perubahan karakter, bukan sinonim BOS), MSS (CHoCH + displacement), SNR/liquidity, SND/supply-demand, OB, FVG/BISI-SIBI, OTE, PDH/PDL.</div></div>`;
@@ -2417,6 +2425,12 @@
     if (host) { host.dataset.on = ''; host.innerHTML = ''; }
     window.xTvMount(true);
   };
+  function tvWidgetSrc(symArg) {
+    const sym = symArg || window.xTvChartSym || (sigData && sigData.tvSymbol) || 'FOREXCOM:XAUUSD';
+    return 'https://s.tradingview.com/widgetembed/?symbol=' + encodeURIComponent(sym)
+      + '&interval=' + (TV_INTERVAL[chartTF] || '5')
+      + '&theme=dark&style=1&timezone=Asia%2FJakarta&locale=id&hidesidetoolbar=0&symboledit=1&saveimage=0&withdateranges=1&studies=%5B%5D';
+  }
   window.xTvMount = function (force, symArg) {
     const host = X$('xTvHost');
     if (!host || host.dataset.on || !force) return;
@@ -2425,8 +2439,8 @@
     const sym = symArg || window.xTvChartSym || (sigData && sigData.tvSymbol) || 'FOREXCOM:XAUUSD';
     host.innerHTML = '<div id="tvNote" class="small mut" style="padding:10px">Memuat chart TradingView real-time…</div>';
     const f = document.createElement('iframe');
-    f.src = 'https://s.tradingview.com/widgetembed/?symbol=' + encodeURIComponent(sym) + '&interval=5&theme=dark&style=1&timezone=Asia%2FJakarta&locale=id&hidesidetoolbar=0&symboledit=1&saveimage=0&withdateranges=1&studies=%5B%5D';
-    f.title = 'Chart TradingView XAUUSD M5 real-time · ' + sym;
+    f.src = tvWidgetSrc(sym);
+    f.title = 'Chart TradingView XAUUSD ' + (chartTF === 'ALL' ? 'M5' : chartTF) + ' real-time · ' + sym;
     f.style.cssText = 'width:100%;height:100%;border:0;display:block';
     f.setAttribute('allowtransparency', 'true');
     f.setAttribute('scrolling', 'no');
@@ -2438,7 +2452,7 @@
     }, 9000);
   };
 
-  function tfKeyNow() { return chartTF === 'ALL' ? 'm5' : ({ M1: 'm1', M5: 'm5', M15: 'm15', H1: 'h1', H4: 'h4', D1: 'd1', W1: 'w1' }[chartTF] || 'm5'); }
+  function tfKeyNow() { return chartTF === 'ALL' ? 'm5' : ({ M1: 'm1', M3: 'm3', M5: 'm5', M15: 'm15', M30: 'm30', H1: 'h1', H4: 'h4', D1: 'd1', W1: 'w1' }[chartTF] || 'm5'); }
   /* Candle chart yang dipakai untuk menggambar diperbarui tiap ~60 detik dari
      TradingView, terpisah dari payload sinyal 15 menit. Penanda tetap memakai
      timestamp candle asal dari server, jadi label tidak bergeser saat candle

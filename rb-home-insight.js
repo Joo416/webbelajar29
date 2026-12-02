@@ -164,7 +164,13 @@
     now = now || new Date();
     var wd = '';
     try { wd = new Intl.DateTimeFormat('en-US', { weekday: 'short', timeZone: 'America/New_York' }).format(now); } catch (e) { wd = ''; }
-    var closed = wd === 'Sat' || wd === 'Sun';
+    /* Pasar valas tutup Jumat 17:00 New York dan buka lagi Minggu 17:00
+       New York — bukan seluruh hari Minggu. Tanpa ini, Beranda menulis
+       “tutup” padahal sesi Sydney sudah berjalan Minggu malam. */
+    var nyHour = hourIn('America/New_York', now);
+    var closed = wd === 'Sat'
+      || (wd === 'Fri' && nyHour >= 17)
+      || (wd === 'Sun' && nyHour < 17);
     var zones = ZONES.map(function (z) {
       var h = hourIn(z.tz, now);
       return { name: z.name, tz: z.tz, hour: h, from: z.from, to: z.to, open: !closed && h >= z.from && h < z.to };
