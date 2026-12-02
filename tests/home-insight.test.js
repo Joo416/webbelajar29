@@ -94,6 +94,15 @@ test('Status pasar: akhir pekan tutup, sesi memakai jam lokal zona', () => {
   assert.ok(Array.isArray(st.open));
 });
 
+test('Pasar buka lagi Minggu 17:00 New York, bukan Senin pagi', () => {
+  /* 2026-12-06 23:00 UTC = Minggu 18:00 EST (musim dingin). */
+  assert.equal(RBH.marketState(new Date('2026-12-06T23:00:00Z')).closed, false);
+  /* Minggu 12:00 EST masih tutup sampai 17:00. */
+  assert.equal(RBH.marketState(new Date('2026-12-06T17:00:00Z')).closed, true);
+  /* Jumat 18:00 EST sudah tutup untuk akhir pekan. */
+  assert.equal(RBH.marketState(new Date('2026-12-05T23:00:00Z')).closed, true);
+});
+
 test('Rincian tanggal memakai Firestore lebih dulu, agregat lokal sebagai cadangan', () => {
   const model = RBH.detailModel({
     key: '2026-12-01',
