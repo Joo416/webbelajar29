@@ -1,0 +1,206 @@
+/* ==========================================================================
+   RB v39 — "Arang Lembut"
+   Lapisan visual terakhir menggantikan latar v38. Tujuan: sesi panjang tanpa
+   silau. Prinsipnya: satu bidang gelap netral, satu aksen tanah liat lembut,
+   tanpa tekstur titik, tanpa glow besar, tanpa blur baru.
+   Dimuat setelah rb-v38.css; tidak mengubah markup maupun logika.
+   ========================================================================== */
+
+:root {
+  --bg: #14181d;
+  --bg2: #181d24;
+  --card: #1e242c;
+  --card2: #242b34;
+  --field: #1a2028;
+  --fig: #171c23;
+  --line: rgba(255, 255, 255, .065);
+  --line2: rgba(255, 255, 255, .14);
+  --tx: #e6e8ec;
+  --mut: #98a0ac;
+  --a: #d8a657;
+  --b: #d8a657;
+  --bad: #8b929d;
+  --accent: #d8a657;
+  --accent2: #bd8c3f;
+  --accent-soft: rgba(216, 166, 87, .12);
+  --ok: #6fbf9b;
+  --ok-soft: rgba(111, 191, 155, .11);
+  --no: #dd8a86;
+  --no-soft: rgba(221, 138, 134, .11);
+  --warn: #d9bb84;
+  --warn-soft: rgba(217, 187, 132, .11);
+  --warn-line: rgba(217, 187, 132, .26);
+  --gold: #d9bb84;
+  --btn-tx: #1b1509;
+  --nav: rgba(20, 24, 29, .82);
+  --shadow: 0 1px 2px rgba(0, 0, 0, .28), 0 18px 40px -38px rgba(0, 0, 0, .8);
+  --rb-surface: linear-gradient(180deg, #20262f 0%, #1e242c 100%);
+  --rb-glow: radial-gradient(680px 320px at 92% -30%, rgba(216, 166, 87, .10), transparent 70%);
+  color-scheme: dark;
+}
+
+html[data-theme="light"] {
+  --bg: #f2efe8;
+  --bg2: #f7f4ee;
+  --card: #fdfbf6;
+  --card2: #f1ece3;
+  --field: #f7f3ec;
+  --fig: #fffdf8;
+  --line: rgba(40, 34, 26, .09);
+  --line2: rgba(40, 34, 26, .18);
+  --tx: #23211d;
+  --mut: #6b665c;
+  --a: #8a5f2a;
+  --b: #8a5f2a;
+  --bad: #8d867a;
+  --accent: #8a5f2a;
+  --accent2: #744d20;
+  --accent-soft: rgba(138, 95, 42, .10);
+  --ok: #1f7058;
+  --ok-soft: rgba(31, 112, 88, .09);
+  --no: #a8413e;
+  --no-soft: rgba(168, 65, 62, .08);
+  --warn: #7d5a15;
+  --warn-soft: rgba(125, 90, 21, .09);
+  --warn-line: rgba(125, 90, 21, .22);
+  --gold: #7d5a15;
+  --btn-tx: #fffdf8;
+  --nav: rgba(248, 245, 238, .86);
+  --shadow: 0 1px 2px rgba(40, 34, 26, .04), 0 16px 34px -34px rgba(40, 34, 26, .45);
+  --rb-surface: linear-gradient(180deg, #ffffff 0%, #fdfbf6 100%);
+  --rb-glow: radial-gradient(680px 320px at 92% -30%, rgba(138, 95, 42, .09), transparent 70%);
+  color-scheme: light;
+}
+
+/* ---------- latar: satu bidang, tanpa tekstur ---------- */
+html { background: var(--bg); }
+body {
+  background-color: var(--bg) !important;
+  background-image: linear-gradient(180deg, #171c22 0%, var(--bg) 46%, #111519 100%) !important;
+  background-size: auto !important;
+  background-repeat: no-repeat !important;
+  background-attachment: fixed !important;
+}
+html[data-theme="light"] body {
+  background-image: linear-gradient(180deg, #f8f5ef 0%, var(--bg) 48%, #ece7dd 100%) !important;
+}
+
+/* ---------- permukaan ---------- */
+.card {
+  background: var(--card) !important;
+  border: 1px solid var(--line) !important;
+  border-radius: 14px !important;
+  box-shadow: var(--shadow) !important;
+}
+.card:hover { border-color: var(--line) !important; }
+.rb-card-head { border-bottom: 1px solid var(--line); }
+
+/* ---------- hero: satu glow tipis ---------- */
+.rb-hero, .rb-hero-alch, .lb-hero, .radar-hero, .v21-hero {
+  background: var(--rb-glow), linear-gradient(180deg, #20262f 0%, #1b2129 100%) !important;
+  border: 1px solid var(--line) !important;
+  border-radius: 16px !important;
+  box-shadow: var(--shadow) !important;
+}
+html[data-theme="light"] .rb-hero,
+html[data-theme="light"] .rb-hero-alch,
+html[data-theme="light"] .lb-hero,
+html[data-theme="light"] .radar-hero,
+html[data-theme="light"] .v21-hero {
+  background: var(--rb-glow), linear-gradient(180deg, #ffffff 0%, #fbf7ef 100%) !important;
+}
+.rb-hero::after { display: none !important; }
+.ring { box-shadow: 0 0 0 1px var(--line); }
+.ring:before { background: #1b2129 !important; }
+html[data-theme="light"] .ring:before { background: #fffdf8 !important; }
+
+/* ---------- navigasi ---------- */
+.tabs {
+  background: var(--nav) !important;
+  border: 1px solid var(--line) !important;
+  box-shadow: none !important;
+}
+.tabs button { color: var(--mut); }
+.tabs button.on {
+  background: var(--accent-soft) !important;
+  color: var(--accent) !important;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 32%, transparent) !important;
+}
+html[data-theme="light"] .tabs button.on { color: var(--accent2) !important; }
+.stabs { background: var(--field) !important; border: 1px solid var(--line) !important; }
+
+/* ---------- tombol ---------- */
+.btn, button.btn {
+  background: var(--accent) !important;
+  color: var(--btn-tx) !important;
+  border: 1px solid color-mix(in srgb, var(--accent) 70%, #000) !important;
+  border-radius: 11px !important;
+  box-shadow: none !important;
+}
+.btn:hover { background: color-mix(in srgb, var(--accent) 88%, #fff) !important; }
+.btn.alt, .x {
+  background: var(--card2) !important;
+  color: var(--tx) !important;
+  border: 1px solid var(--line) !important;
+  box-shadow: none !important;
+}
+.btn.alt:hover, .x:hover { background: var(--field) !important; border-color: var(--line2) !important; }
+
+/* ---------- kontrol ---------- */
+input, select, textarea {
+  background: var(--field) !important;
+  border: 1px solid var(--line) !important;
+  box-shadow: none !important;
+}
+input:focus, select:focus, textarea:focus {
+  border-color: color-mix(in srgb, var(--accent) 55%, transparent) !important;
+  box-shadow: 0 0 0 3px var(--accent-soft) !important;
+}
+
+/* ---------- daftar, tabel, jawaban ---------- */
+.item:hover { background: color-mix(in srgb, var(--field) 62%, transparent); }
+.rb-table thead th, table th { background: var(--card2) !important; }
+.opt { background: var(--field) !important; border: 1px solid var(--line) !important; }
+.opt.sel { border-color: var(--accent) !important; background: var(--accent-soft) !important; }
+.bar { background: rgba(255, 255, 255, .05) !important; }
+html[data-theme="light"] .bar { background: rgba(40, 34, 26, .06) !important; }
+.bar i { background: var(--accent) !important; }
+
+/* ---------- percakapan ---------- */
+.msg.user {
+  background: color-mix(in srgb, var(--accent) 22%, var(--card)) !important;
+  color: var(--tx) !important;
+  border: 1px solid color-mix(in srgb, var(--accent) 28%, transparent);
+  box-shadow: none;
+}
+.msg.assistant { background: var(--card2) !important; border: 1px solid var(--line) !important; }
+
+/* ---------- trading ---------- */
+.sig-card, .signal-card { border: 1px solid var(--line); background: var(--card2); }
+.radar-factor { background: var(--field); }
+
+/* ---------- musik ---------- */
+.rbm-scrim { background: rgba(10, 12, 15, .66) !important; }
+.rbm-win { background: var(--card); border: 1px solid var(--line); box-shadow: var(--shadow); }
+.rbm-btn { background: var(--card2); border: 1px solid var(--line); }
+.rbm-btn:hover { background: var(--field); }
+.rbm-btn.rbm-go { background: var(--accent); color: var(--btn-tx); border-color: transparent; }
+.rbm.playing .rbm-frame { box-shadow: 0 0 0 1px var(--accent-soft) !important; }
+
+/* ---------- fokus ---------- */
+.rbf-pill, .rbf-fab { background: var(--card) !important; border: 1px solid var(--line2) !important; box-shadow: var(--shadow); }
+
+/* ---------- ponsel ---------- */
+@media (max-width: 720px) {
+  body { background-attachment: scroll !important; }
+}
+@media (max-width: 640px) {
+  .tabs {
+    background: var(--nav) !important;
+    border: 1px solid var(--line2) !important;
+    box-shadow: 0 14px 34px -24px rgba(0, 0, 0, .9) !important;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .card, .btn, .x, .tabs, .opt { transition: none !important; }
+}

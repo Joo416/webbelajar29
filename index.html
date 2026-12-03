@@ -4,9 +4,9 @@
 <!-- 📝 PANDUAN: cari tanda ✏️ untuk teks yang boleh diubah. Jangan mengubah isi ${...}, onclick, id, class, dan nama fungsi. Daftar lengkap ada di PANDUAN-EDIT-TEKS.md -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" id="v22tc" content="#080b11">
+<meta name="theme-color" id="v22tc" content="#14181d">
 <script>
-(function(){try{var t=localStorage.getItem('rb21_theme');if(t!=='light'&&t!=='dark')t=window.matchMedia&&window.matchMedia('(prefers-color-scheme: light)').matches?'light':'dark';document.documentElement.setAttribute('data-theme',t);var m=document.getElementById('v22tc');if(m)m.setAttribute('content',t==='light'?'#f5f2ec':'#080b11')}catch(e){}})();
+(function(){try{var t=localStorage.getItem('rb21_theme');if(t!=='light'&&t!=='dark')t=window.matchMedia&&window.matchMedia('(prefers-color-scheme: light)').matches?'light':'dark';document.documentElement.setAttribute('data-theme',t);var m=document.getElementById('v22tc');if(m)m.setAttribute('content',t==='light'?'#f2efe8':'#14181d')}catch(e){}})();
 </script>
 <!-- ✏️ [TEKS BISA DIUBAH] Judul tab browser (nama web) — ganti tulisan di antara <title> dan </title> -->
 <title>📖 Ruang Belajar</title>
@@ -2230,7 +2230,7 @@ function v21Theme(){
   r.setAttribute('data-theme',next);
   try{localStorage.setItem('rb21_theme',next)}catch(e){}
   const b=document.getElementById('v21theme');if(b){b.textContent=next==='light'?'':'';b.setAttribute('aria-pressed',next==='light'?'true':'false')}
-  const m=document.getElementById('v22tc');if(m)m.setAttribute('content',next==='light'?'#f6f7fa':'#0b0d11');
+  const m=document.getElementById('v22tc');if(m)m.setAttribute('content',next==='light'?'#f2efe8':'#14181d');
   v21Toast(next==='light'?'Mode terang aktif':'Mode gelap aktif');
 }
 function v21Fab(){
@@ -2794,5 +2794,6 @@ input,select,textarea{background:var(--field)}
 <link rel="stylesheet" href="rb-focus.css?v=20261201c">
 <link rel="stylesheet" href="rb-v37.css?v=20261201c">
 <link rel="stylesheet" href="rb-v38.css?v=20261202a">
+<link rel="stylesheet" href="rb-v39.css?v=20261203a">
 </body>
 </html>

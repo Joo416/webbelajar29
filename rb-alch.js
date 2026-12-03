@@ -765,7 +765,7 @@ function alTermCase(t) {
    ISTILAH → CHART → ENTRY
    Setiap kelompok istilah punya skema anatomi yang digambar dari candle.
    Chart XAUUSD real-time tetap dibuka lewat alTermChart(i). Skema ini tidak
-   mengubah arah mesin, SL 30 pip, atau TP2 200 pip.
+   mengubah arah mesin, SL struktur + ATR, atau TP2 minimal 2R.
    ========================================================================== */
 function alEsc(s) { return rb26Safe(String(s == null ? '' : s)); }
 

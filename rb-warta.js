@@ -8,6 +8,7 @@
   'use strict';
 
   var CACHE = { at: 0, data: null, error: '' };
+  var IMPACT = { at: 0, data: null, busy: null };
   var FILTER = 'all';
   var busy = {};
 
@@ -40,6 +41,57 @@
   function rows() {
     var all = (CACHE.data && CACHE.data.items) || [];
     return FILTER === 'rel' ? all.filter(relevant) : all;
+  }
+
+  /* Snapshot pasar untuk dampak terukur. Satu permintaan, cache 5 menit di
+     server; bila gagal, panel menulis tidak tersedia — tidak diisi angka. */
+  function loadImpact(force) {
+    if (!force && IMPACT.data && Date.now() - IMPACT.at < 5 * 60000) return Promise.resolve(IMPACT.data);
+    if (IMPACT.busy) return IMPACT.busy;
+    var h = { Accept: 'application/json' };
+    IMPACT.busy = fetch('/api/news?impact=1', { headers: h })
+      .then(function (r) { return r.json(); })
+      .then(function (j) {
+        if (j && j.ok) { IMPACT = { at: Date.now(), data: j, busy: null }; return j; }
+        IMPACT.busy = null;
+        return null;
+      })
+      .catch(function () { IMPACT.busy = null; return null; });
+    return IMPACT.busy;
+  }
+
+  function impactHtml() {
+    var s = IMPACT.data;
+    if (!s) return '<div class="rb-muted-box" id="wartaImpact">Snapshot pasar belum termuat; AI tetap bisa menjelaskan berita tanpa angka pasar.</div>';
+    if (s.ok === false) return '<div class="rb-muted-box" id="wartaImpact">Snapshot pasar tidak tersedia (' + E(s.error || 'feed gagal') + ').</div>';
+    var fx = s.fx || {};
+    var n = function (v, suf) { return v == null ? '—' : (v > 0 ? '+' : '') + v + (suf || ''); };
+    return '<div class="exp" id="wartaImpact" style="color:var(--tx)"><b>📊 Dampak terukur — snapshot saat ini</b>'
+      + '<div class="small" style="margin-top:4px">Harga XAUUSD <b>' + E(s.price == null ? '—' : s.price) + '</b> <span class="mut">(' + E(s.priceSource || '') + ')</span>'
+      + ' · DXY 1 jam <b>' + E(n(fx.dxy1h, '%')) + '</b>'
+      + ' · Yield 10Y 1 jam <b>' + E(n(fx.yield10_1h, ' pp')) + '</b>'
+      + ' · Emas 1 jam <b>' + E(n(fx.gold1hPips, ' pip')) + '</b></div>'
+      + ((s.macro || []).length ? (s.macro || []).map(function (x) {
+        return '<div class="small mut" style="margin-top:2px">' + E(x.label) + ': <b>' + E(x.value) + E(x.unit || '') + '</b>'
+          + (x.chg5 == null ? '' : ' · 5 observasi ' + (x.chg5 > 0 ? '+' : '') + x.chg5 + E(x.unit || '')) + ' · ' + E(x.date) + ' · ' + E(x.source) + '</div>';
+      }).join('') : '')
+      + ((s.events || []).length ? '<div class="small" style="margin-top:4px;color:var(--warn)"><b>Rilis USD terdekat:</b> ' + (s.events || []).map(function (e) {
+        return E(e.title) + ' (' + (e.minutes >= 0 ? e.minutes + ' mnt lagi' : Math.abs(e.minutes) + ' mnt lalu') + (e.forecast ? ', konsensus ' + E(e.forecast) : '') + ')';
+      }).join(' · ') + '</div>' : '<div class="small mut" style="margin-top:4px">Tidak ada rilis USD high-impact dalam 12 jam.</div>')
+      + '<div class="small mut" style="margin-top:4px">' + E(s.note || '') + ' Angka ini dikirim ke AI bersama berita supaya dampaknya terukur.</div></div>';
+  }
+
+  function impactText() {
+    var s = IMPACT.data;
+    if (!s || s.ok === false) return 'Snapshot pasar tidak tersedia. Sebutkan keterbatasan ini; jangan mengarang harga atau yield.';
+    var fx = s.fx || {};
+    var out = ['Harga XAUUSD: ' + (s.price == null ? 'tidak tersedia' : s.price + ' (' + (s.priceSource || '') + ')'),
+      'DXY 1 jam: ' + (fx.dxy1h == null ? 'tidak tersedia' : fx.dxy1h + '%'),
+      'Yield 10Y 1 jam: ' + (fx.yield10_1h == null ? 'tidak tersedia' : fx.yield10_1h + ' pp'),
+      'Emas 1 jam: ' + (fx.gold1hPips == null ? 'tidak tersedia' : fx.gold1hPips + ' pip')];
+    (s.macro || []).forEach(function (x) { out.push(x.label + ': ' + x.value + (x.unit || '') + ' (' + x.date + ', ' + x.source + ')'); });
+    (s.events || []).forEach(function (e) { out.push('Rilis USD: ' + e.title + ' dalam ' + e.minutes + ' menit' + (e.forecast ? ', konsensus ' + e.forecast : '')); });
+    return out.join('\n');
   }
 
   async function load(force) {
@@ -102,6 +154,7 @@
       + '<button type="button" class="x" onclick="wartaFilter(\'rel\')">Relevan XAUUSD</button>'
       + '<button type="button" class="x" onclick="wartaRefresh()">🔄 Muat ulang</button></div>'
       + '<div class="small mut" id="wartaMsg" style="margin-top:8px">' + (CACHE.error ? '⚠️ ' + E(CACHE.error) : '') + '</div>'
+      + impactHtml()
       + '<div class="warta-list" id="wartaList">' + (data
         ? rows().map(itemHtml).join('')
         : CACHE.error
@@ -115,6 +168,7 @@
     var pane = $('pane');
     if (!pane) return '';
     pane.innerHTML = page();
+    loadImpact().then(function () { if ($('pane') && $('wartaImpact')) $('pane').innerHTML = page(); });
     if (!CACHE.data) load().then(function () { if ($('wartaList')) { $('pane').innerHTML = page(); } });
     return pane.innerHTML;
   };
@@ -139,16 +193,19 @@
     if (!it) return;
     busy[id] = true;
     box.innerHTML = '<div class="exp" style="margin-top:8px">⏳ AI menyusun analisis dampak ke XAUUSD...</div>';
+    if (!IMPACT.data) await loadImpact();
     var prompt = 'Berita dari Warta Ekonomi (wartaekonomi.co.id):\n'
       + 'Judul: ' + it.title + '\n'
       + (it.date ? 'Tanggal: ' + it.date + '\n' : '')
       + (it.excerpt ? 'Ringkasan: ' + it.excerpt + '\n' : '')
       + 'Tautan: ' + it.link + '\n\n'
+      + 'DATA PASAR TERBARU (snapshot, pakai angkanya; jangan mengarang bila kosong):\n' + impactText() + '\n\n'
       + 'Jelaskan untuk trader XAUUSD, dengan struktur: (1) Fakta inti berita dan apa yang benar-benar diketahui; '
       + '(2) Kanal pengaruh ke XAUUSD satu per satu (dolar AS/DXY, yield riil & obligasi, ekspektasi suku bunga The Fed, inflasi, risiko geopolitik/safe haven, permintaan fisik); '
       + '(3) Arah potensial XAUUSD beserta alasan dan syarat yang membatalkannya; '
       + '(4) Yang belum diketahui atau perlu dikonfirmasi. '
-      + 'Jangan mengarang angka, tanggal, atau kutipan yang tidak ada di berita; sebut bila datanya belum tersedia. '
+      + 'Sebutkan secara eksplisit angka snapshot yang kamu pakai (harga, DXY, yield, FRED) dan kanal mana yang paling relevan untuk berita ini. '
+      + 'Jangan mengarang angka, tanggal, atau kutipan yang tidak ada di berita maupun snapshot; sebut bila datanya belum tersedia. '
       + 'Tulis dalam bahasa Indonesia, ringkas, dan akhiri dengan penegasan bahwa ini edukasi, bukan saran finansial.';
     try {
       if (typeof user === 'undefined' || !user) throw new Error('Masuk dulu untuk memakai AI.');
