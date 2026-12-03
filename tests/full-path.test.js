@@ -433,7 +433,8 @@ test('Signal: chart semua TF + rencana entry SMC/Fibonacci, SL 30, TP2 >=200', a
     assert.equal(s.dir, j.direction, s.style + ' wajib searah arah 1D–4H');
     assert.equal(s.type, 'LIMIT', s.style + ' wajib LIMIT');
     assert.equal(s.order, s.dir === 'BUY' ? 'LIMIT BUY' : 'LIMIT SELL', s.style + ' harus punya arah limit');
-    assert.equal(s.slPips, 30, s.style + ' SL wajib 30 pip');
+    assert.ok(s.slPips >= 20, s.style + ' SL minimal 20 pip (bukan 30 pip tetap)');
+    assert.ok(Math.abs(Math.abs(s.entry - s.sl) / 0.1 - s.slPips) <= 1.5, s.style + ' harga SL harus berjarak slPips dari entry');
     assert.ok(s.tp2Pips >= 200, s.style + ' TP2 wajib minimal 200 pip');
     assert.notEqual(s.slClear, false, s.style + ' SL tidak boleh berada di dalam zona');
     assert.ok(['PROXIMAL', 'DISTAL'].includes(s.entryPolicy), s.style + ' wajib punya kebijakan entry yang jelas');
@@ -462,7 +463,7 @@ test('Signal: chart semua TF + rencana entry SMC/Fibonacci, SL 30, TP2 >=200', a
   assert.ok(j.playbook && Array.isArray(j.playbook.mtf) && j.playbook.mtf.length === 6, 'prosedur MTF 6 langkah wajib ada');
   assert.ok(Array.isArray(j.playbook.models) && j.playbook.models.length >= 4, 'model reversal & kelanjutan wajib ada');
   assert.ok(j.playbook.models.some(m => m.model === 'REVERSAL') && j.playbook.models.some(m => m.model === 'KELANJUTAN'), 'kedua model wajib ada');
-  assert.ok(Array.isArray(j.playbook.risk) && j.playbook.risk.some(x => /SL (selalu )?30 pip/.test(x)), 'aturan SL 30 pip wajib ada');
+  assert.ok(Array.isArray(j.playbook.risk) && j.playbook.risk.some(x => /SL.*(ATR|struktur)/i.test(x)), 'aturan SL berbasis struktur + ATR wajib ada');
   assert.ok(Array.isArray(j.playbook.tp) && j.playbook.tp.some(x => /200 pip/.test(x)), 'aturan TP2 200 pip wajib ada');
   assert.equal(j.learning.held, 0, 'tidak ada sinyal yang ditahan');
   assert.equal(j.learning.blocked, 0, 'pembelajaran tidak memblokir sinyal');
@@ -974,7 +975,7 @@ test('Regresi arah: D1 RANGE + H4 BULLISH tetap menghasilkan BUY, gate lolos, se
     assert.equal(j.mtf.htf.direction.h4, 'BULLISH');
     assert.ok(j.setups.length >= 1, 'setup limit tidak boleh kosong hanya karena D1 RANGE');
     assert.ok(j.setups.every(s => s.dir === 'BUY'), 'semua setup wajib searah H4');
-    assert.ok(j.setups.every(s => s.type === 'LIMIT' && s.slPips === 30 && s.tp2Pips >= 200), 'aturan LIMIT/SL 30/TP2 200 tetap berlaku');
+    assert.ok(j.setups.every(s => s.type === 'LIMIT' && s.slPips >= 20 && s.tp2Pips >= Math.max(200, s.slPips * 2)), 'aturan LIMIT/SL struktur+ATR/TP2 ≥2R tetap berlaku');
   } finally {
     C.candles = saved;
     C.tvRead = savedTv;
