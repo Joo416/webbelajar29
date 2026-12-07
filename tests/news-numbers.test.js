@@ -130,6 +130,8 @@ function fomcPack(over) {
         at: new Date().toISOString(), url: 'https://www.federalreserve.gov/x', text: 'Inflation remains elevated. The Committee will deliver price stability.',
         rate: 'maintain the target range at 4-1/4 to 4-1/2 percent',
         stance: { hawkish: 4, dovish: 0, label: 'CENDERUNG HAWKISH', hawk: [], dove: [] },
+        /* Sinyal arah kini dari PERUBAHAN kalimat, bukan hitungan absolut. */
+        shift: { score: 1, changed: 3, added: 2, removed: 1, basis: 'perubahan kalimat', addedHawkish: 2, addedDovish: 0, removedHawkish: 0, removedDovish: 1, label: 'CENDERUNG HAWKISH', note: 'uji' },
         diff: { added: ['Inflation remains elevated.'], removed: [], kept: 3 }
       },
       minutes: null, relevant: [], feeds: []
@@ -144,14 +146,65 @@ test('FOMC: nada statement resmi menentukan arah saat rate sesuai konsensus', ()
   const a = N.analyse('FOMC', fomcPack());
   assert.equal(a.dir, 'SELL', 'statement hawkish → tekanan turun emas');
   assert.match(String(a.source), /statement resmi FOMC/i);
-  assert.ok(a.officialSignal && a.officialSignal.used.includes('statement-fomc'));
+  assert.ok(a.officialSignal && a.officialSignal.used.includes('statement-shift'));
 });
 
 test('FOMC: statement dovish menghasilkan BUY', () => {
   const p = fomcPack();
-  p.officialDocs.fed.statement.stance = { hawkish: 0, dovish: 4, label: 'CENDERUNG DOVISH', hawk: [], dove: [] };
+  p.officialDocs.fed.statement.shift = { score: -1, changed: 3, added: 1, removed: 2, basis: 'perubahan kalimat', addedHawkish: 0, addedDovish: 1, removedHawkish: 2, removedDovish: 0, label: 'CENDERUNG DOVISH', note: 'uji' };
   const a = N.analyse('FOMC', p);
   assert.equal(a.dir, 'BUY');
+});
+
+test('FOMC: nada absolut hawkish tanpa perubahan kalimat TIDAK menghasilkan SELL', () => {
+  /* Regresi: dulu hitungan absolut selalu hawkish sehingga FOMC selalu SELL. */
+  const p = fomcPack();
+  p.officialDocs.fed.statement.shift = { score: 0, changed: 0, added: 0, removed: 0, basis: 'perubahan kalimat', addedHawkish: 0, addedDovish: 0, removedHawkish: 0, removedDovish: 0, label: 'NETRAL (tanpa perubahan)', note: 'uji' };
+  p.verify = { ok: false, agree: null, verified: 0, actual: null, forecast: 4.25, unit: '%', sources: [], conflict: [], note: '' };
+  const a = N.analyse('FOMC', p);
+  assert.ok(!(a.officialSignal.used || []).includes('statement-shift'), 'statement tanpa perubahan tidak boleh jadi sumber arah');
+  assert.ok(!/statement/i.test(String(a.source)), 'arah tidak boleh diklaim dari statement: ' + a.source);
+});
+
+test('prakiraan T-5 jam tersedia sebelum rilis dan tetap berlabel prakiraan', () => {
+  const p = nfpPack();
+  p.ev = { ...p.ev, ts: Date.now() + 4 * 3600000, released: false, actual: null };
+  const a = N.analyse('NFP', p);
+  assert.equal(a.dir, 'NETRAL', 'putusan rilis tetap NETRAL sebelum angka terbit');
+  assert.ok(a.preForecast, 'prakiraan pra-rilis harus ada');
+  assert.ok(['BUY', 'SELL'].includes(a.preForecast.dir));
+  assert.equal(a.preForecast.withinFiveHours, true);
+  assert.match(a.preForecast.window, /^T-\d+ jam$/);
+  assert.match(a.preForecast.note, /prakiraan/i);
+});
+
+test('payload panel selalu memuat blok verifikasi & dokumen resmi walau terpotong', () => {
+  const brief = { verifikasiAngka: { ok: true }, dokumenResmi: { ok: true }, prakiraanPraRilis: { dir: 'BUY' }, sinyalResmi: { score: 1 }, ekor: 'x'.repeat(40000) };
+  const p = N.panelPayload({ focus: 'NFP' }, brief);
+  assert.equal(p.truncated, true);
+  assert.ok(p.cutChars > 0);
+  assert.equal(p.hasVerify, true);
+  assert.equal(p.hasDocs, true);
+  assert.equal(p.hasPre, true);
+  assert.equal(p.hasOfficialSignal, true);
+  assert.ok(p.payload.length <= 20100);
+});
+
+test('payload kelebihan membuang konteks video dulu, bukan memotong blok angka', () => {
+  const brief = {
+    verifikasiAngka: { ok: true, note: 'x'.repeat(200) },
+    dokumenResmi: { ok: true, note: 'y'.repeat(200) },
+    transkripYouTube: [{ teks: 'z'.repeat(12000) }, { teks: 'z'.repeat(12000) }],
+    youtube: Array.from({ length: 8 }, () => ({ judul: 'v'.repeat(200) })),
+    mediaAS: Array.from({ length: 8 }, () => ({ judul: 'm'.repeat(200) }))
+  };
+  const p = N.panelPayload({ focus: 'NFP' }, brief);
+  assert.equal(p.fit, true, 'payload harus muat setelah konteks video dibuang');
+  assert.equal(p.truncated, false, 'tidak ada JSON yang terpotong');
+  assert.equal(p.dropped[0], 'transkripYouTube', 'konteks video dibuang lebih dulu');
+  assert.ok(p.dropped.every(k => k !== 'verifikasiAngka' && k !== 'dokumenResmi'), 'blok angka & dokumen tidak pernah dibuang');
+  assert.equal(p.hasVerify, true);
+  assert.equal(p.hasDocs, true);
 });
 
 test('angka rilis yang tidak disepakati sumber tidak dipakai untuk arah', () => {

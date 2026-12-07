@@ -61,6 +61,31 @@ test('nada statement mengikuti kata yang tertulis', () => {
   assert.equal(O.stanceOf('The meeting was held on Tuesday.').label, 'NETRAL');
 });
 
+test('nada diukur dari perubahan kalimat, bukan hitungan absolut', () => {
+  /* Statement FOMC hampir selalu memuat "Inflation remains elevated" dan
+     "price stability". Hitungan absolut karena itu selalu hawkish — itu bias
+     alat, bukan sinyal rapat. Tanpa perubahan kalimat, skor harus 0. */
+  const base = 'Inflation remains elevated. The Committee will deliver price stability. Job gains have kept pace with the workforce.';
+  const same = O.stanceShift(base, base);
+  assert.equal(same.changed, 0, 'tidak ada kalimat berubah');
+  assert.equal(same.score, 0, 'statement tanpa perubahan tidak boleh memberi arah');
+  assert.match(same.label, /NETRAL/);
+
+  const hawkAdded = O.stanceShift(base, base + ' The Committee will tighten policy further to restore price stability over time.');
+  assert.ok(hawkAdded.score > 0.4, 'menambah kalimat hawkish = pergeseran hawkish, skor ' + hawkAdded.score);
+  assert.match(hawkAdded.label, /HAWKISH/);
+
+  const hawkRemoved = O.stanceShift('Inflation remains elevated. The Committee will tighten policy further to restore price stability over time.', 'Inflation remains elevated. Job gains have kept pace with the workforce this year.');
+  assert.ok(hawkRemoved.score < -0.4, 'menghapus kalimat hawkish = pergeseran dovish, skor ' + hawkRemoved.score);
+  assert.match(hawkRemoved.label, /DOVISH/);
+});
+
+test('tanpa pembanding, nada tidak dihitung (tidak menebak arah)', () => {
+  const s = O.stanceShift('', 'Inflation remains elevated. The Committee will tighten policy further.');
+  assert.equal(s.score, 0);
+  assert.equal(s.label, 'TANPA PEMBANDING');
+});
+
 test('angka BLS: payrolls dihitung sebagai perubahan bulanan', () => {
   const rows = [
     { year: '2026', period: 'M11', value: '159100' },
