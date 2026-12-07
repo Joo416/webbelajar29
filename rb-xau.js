@@ -1301,6 +1301,34 @@
   function newsCacheKey(k) { const u = histUid(); return NEWS_KEY + k + (u ? '_' + u : ''); }
   function loadCache(k) { try { return JSON.parse(localStorage.getItem(newsCacheKey(k)) || 'null'); } catch (e) { return null; } }
   function saveCache(k, v) { try { localStorage.setItem(newsCacheKey(k), JSON.stringify(v)); } catch (e) { } }
+  /* Rilis berita wajib dihitung ulang tepat setelah angka keluar, bukan
+     menunggu refresh 15 menit. Tanpa ini panel bisa tetap menampilkan arah
+     pra-rilis (mis. SELL) beberapa menit setelah rilis bullish. */
+  function releaseTs(j) {
+    const ev = j && j.event;
+    const ts = ev && ev.when ? Date.parse(ev.when) : NaN;
+    return isFinite(ts) ? ts : null;
+  }
+  function releaseCheckpoints() {
+    const ts = releaseTs(newsData);
+    return ts == null ? [] : [ts + 45000, ts + 165000, ts + 600000];
+  }
+  function nextNewsDue() {
+    const base = newsAt || 0;
+    const cp = releaseCheckpoints().filter(t => t > base);
+    const general = base + NEWS_REFRESH_MS;
+    return Math.min(general, cp.length ? cp[0] : Infinity);
+  }
+  function newsNeedsReleaseRefresh() {
+    if (!newsData) return false;
+    const ts = releaseTs(newsData);
+    if (ts == null) return false;
+    if (Date.now() - ts > NEWS_REFRESH_MS) return false;
+    /* Cek poin rilis: jangan memicu sebelum 45 detik, dan cukup sekali
+       (agar tidak berulang-ulang selama payload masih lebih tua). */
+    if (Date.now() < ts + 45000) return false;
+    return newsAt < ts + 45000;
+  }
   function focusNow() { try { const v = localStorage.getItem('rb_xau_focus_v2'); return FOCUS.some(f => f.k === v) ? v : 'NFP'; } catch (e) { return 'NFP'; } }
 
   function startNewsClock(iso) {
@@ -1372,7 +1400,7 @@
         }
         if (newsBusy) { el.textContent = '⏳ Mengumpulkan data terbaru & AI…'; return; }
         const retry = Math.max(0, (newsRetryAt || 0) - Date.now());
-        const left = retry || Math.max(0, NEWS_REFRESH_MS - (Date.now() - (newsAt || Date.now())));
+        const left = retry || Math.max(0, nextNewsDue() - Date.now());
         const m = Math.floor(left / 60000), s = Math.floor((left % 60000) / 1000);
         el.textContent = (retry ? 'Mencoba lagi dalam ' : 'Refresh otomatis dalam ') + m + ':' + String(s).padStart(2, '0') + (retry ? ' · data tersimpan tetap ditampilkan' : ' · hemat biaya AI');
       };
@@ -1383,7 +1411,7 @@
         if (newsBusy) { newsTimer = setTimeout(loop, 5000); return; }
         const remain = Math.max(1000, NEWS_REFRESH_MS - (Date.now() - (newsAt || Date.now())));
         const retry = Math.max(0, (newsRetryAt || 0) - Date.now());
-        const wait = retry ? Math.min(remain, retry) : remain;
+        const wait = retry ? Math.min(remain, retry) : Math.max(1000, Math.min(remain, nextNewsDue() - Date.now()));
         newsTimer = setTimeout(async function () {
           if (gen !== newsGen || !X$('xNewsOut')) return;
           if (newsBusy) { newsTimer = setTimeout(loop, 5000); return; }
@@ -1394,7 +1422,7 @@
       /* Jangan menjadwalkan loop sebelum run awal selesai; jika tidak, timer
          pertama langsung habis dan memicu run kedua yang tidak perlu. */
       (async function () {
-        if (!newsData || Date.now() - newsAt > NEWS_REFRESH_MS) await window.pXauRun(true);
+        if (!newsData || Date.now() - newsAt > NEWS_REFRESH_MS || newsNeedsReleaseRefresh()) await window.pXauRun(true);
         if (gen === newsGen) loop();
       })();
     })();
@@ -1576,9 +1604,10 @@
     return `<div class="card" style="border-left:5px solid ${hot ? 'var(--warn)' : 'var(--line)'}">
       <div class="rb-card-head"><h3>⏱️ Timing & arah rilis</h3><span class="rb-pill ${hot ? 'y' : ''}">${XE(t.status)}</span></div>
       ${j.event && j.event.when ? `<div class="small" style="font-weight:700;margin-top:6px" id="xCd">Hitung mundur…</div>` : `<div class="small mut" style="margin-top:6px">Tidak ada jadwal rilis mendatang — memakai data terakhir.</div>`}
-      <div class="exp" style="color:var(--tx);margin-top:8px"><b>${t.phase === 'pasca-rilis' ? 'Arah pasca-rilis' : 'Prakiraan pra-rilis'}: <span style="color:${col}">${XE(t.dir)}</span></b> · keyakinan ${XE(t.confidence)}% · skor ${XE(t.score)}
-        <div class="small mut">${XE(t.caveat)}</div></div>
-      ${t.dataBias ? `<div class="small" style="margin-top:3px">Bias data aktual: <b style="color:${t.dataBias === 'BUY' ? 'var(--ok)' : 'var(--no)'}">${XE(t.dataBias)}</b>${j.reaction ? ' · reaksi nyata <b>' + XE(j.reaction.dir) + '</b> (' + XE(j.reaction.netPips) + ' pip)' : ''}. Arah mesin mengikuti reaksi terukur bila ≥30 pip.</div>` : ''}
+      <div class="exp" style="color:var(--tx);margin-top:8px"><b>${t.phase === 'pasca-rilis' ? 'Arah pasca-rilis' : 'Arah rilis'}: <span style="color:${col}">${XE(t.dir)}</span></b> · keyakinan ${XE(t.confidence)}% · skor ${XE(t.score)}
+        <div class="small mut">${XE(t.caveat)}</div>
+        ${t.phase !== 'pasca-rilis' && t.preDir ? `<div class="small" style="margin-top:3px">Bias posisi pra-rilis: <b style="color:${t.preDir === 'BUY' ? 'var(--ok)' : t.preDir === 'SELL' ? 'var(--no)' : 'var(--warn)'}">${XE(t.preDir)}</b> ${XE(t.preConfidence)}% — bukan arah data rilis.</div>` : ''}</div>
+      ${t.dataBias ? `<div class="small" style="margin-top:3px">Bias data aktual: <b style="color:${t.dataBias === 'BUY' ? 'var(--ok)' : 'var(--no)'}">${XE(t.dataBias)}</b>${j.reaction ? ' · reaksi nyata <b>' + XE(j.reaction.dir) + '</b> (' + XE(j.reaction.netPips) + ' pip)' : ''}. Kejutan yang jelas dan terverifikasi menentukan arah; reaksi 15 menit hanya mengonfirmasi.</div>` : ''}
       ${(t.reasons || []).length ? `<div style="margin-top:8px"><b class="small">Bukti arah</b>${t.reasons.map(x => `<div class="item"><span>${XE(x.why)}</span><b style="color:${x.w >= 0 ? 'var(--ok)' : 'var(--no)'}">${x.w > 0 ? '+' : ''}${XE(x.w)}</b></div>`).join('')}</div>` : ''}
       ${t.technical ? `<div class="small mut" style="margin-top:6px"><b>Teknikal SMC:</b> ${XE(t.technical)}</div>` : ''}
       ${j.technicalConflict ? `<div class="small" style="margin-top:4px;color:var(--warn)">Arah data bertentangan dengan struktur SMC live; keyakinan diturunkan, arah tidak diubah. Entry tetap menunggu konfirmasi M5.</div>` : ''}
@@ -1624,6 +1653,40 @@
       <div class="small mut" style="margin-top:5px">${XE(f.note || '')}</div></div>`;
   }
 
+  /* Dokumen resmi: statement/minutes FOMC + angka langsung BLS. */
+  function officialDocsCard(j) {
+    const d = j && j.officialDocs;
+    if (!d) return '';
+    if (!d.ok) return `<div class="card"><div class="rb-card-head"><h3>🏛️ Dokumen resmi — Federal Reserve & BLS</h3><span class="rb-pill">gagal</span></div><div class="warn">${XE(d.note || 'Sumber resmi belum terbaca.')}</div><div class="small mut" style="margin-top:5px">Arah tetap memakai verifikasi TradingView/FairEconomy/FRED; tidak ada kutipan Fed yang dikarang.</div></div>`;
+    const fed = d.fed || {}, bls = d.bls || {}, st = fed.statement || null, mi = fed.minutes || null;
+    const stance = st && st.stance ? st.stance : null;
+    const col = stance && /HAWKISH/.test(stance.label) ? 'var(--no)' : stance && /DOVISH/.test(stance.label) ? 'var(--ok)' : 'var(--warn)';
+    const blsRows = (bls.series || []).map(x => `<div class="item"><span>${XE(x.k)}<div class="small mut">${XE(x.source)} · periode ${XE(x.period || '—')}</div></span><span><b>${XE(x.value)}${XE(x.unit || '')}</b><div class="small mut">sebelumnya ${x.prev == null ? '—' : XE(x.prev) + XE(x.unit || '')}</div></span></div>`).join('');
+    const fedItems = (fed.relevant || []).slice(0, 5).map(x => `<div class="item"><span><a href="${XE(x.url)}" target="_blank" rel="noopener">${XE(x.title)}</a><div class="small mut">${XE(x.feed || 'federalreserve.gov')}${x.ageH != null ? ' · ' + XE(x.ageH) + ' jam lalu' : ''}</div></span></div>`).join('');
+    return `<div class="card"><div class="rb-card-head"><h3>🏛️ Dokumen resmi — Federal Reserve & BLS</h3><span class="rb-pill y">${(fed.feeds || []).filter(f => f.ok).length}/${(fed.feeds || []).length} feed Fed</span></div>
+      <div class="small mut">${XE(d.note || '')}</div>
+      ${j.officialSignal && (j.officialSignal.used || []).indexOf('statement-fomc') >= 0 ? `<div class="small" style="margin-top:4px">Arah dari dokumen resmi: <b style="color:${j.officialSignal.score > 0 ? 'var(--ok)' : 'var(--no)'}">skor ${XE(j.officialSignal.score)}</b> · ${XE(j.officialSignal.note)}</div>` : (j.officialSignal && j.officialSignal.note ? `<div class="small mut" style="margin-top:4px">${XE(j.officialSignal.note)}</div>` : '')}
+      ${st ? `<div class="exp" style="margin-top:8px;color:var(--tx)"><b>📜 Statement FOMC</b> <span class="small mut">${st.at ? new Date(st.at).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' }) : ''}${st.url ? ' · <a href="' + XE(st.url) + '" target="_blank" rel="noopener">sumber resmi</a>' : ''}</span>
+        ${st.rate ? `<div class="small" style="margin-top:3px"><b>Keputusan:</b> ${XE(st.rate)}</div>` : ''}
+        ${stance ? `<div class="small" style="margin-top:2px">Nada teks: <b style="color:${col}">${XE(stance.label)}</b> · ${XE(stance.hawkish)} kalimat hawkish · ${XE(stance.dovish)} kalimat dovish</div>` : ''}
+        ${st.diff ? `<div class="small" style="margin-top:4px"><b>Perubahan dari statement sebelumnya:</b> ${XE(st.diff.added.length)} kalimat baru · ${XE(st.diff.removed.length)} kalimat hilang · ${XE(st.diff.kept)} dipertahankan</div>${(st.diff.added || []).slice(0, 2).map(s => `<div class="small" style="color:var(--ok);margin-top:2px">+ ${XE(s)}</div>`).join('')}${(st.diff.removed || []).slice(0, 2).map(s => `<div class="small" style="color:var(--no);margin-top:2px">− ${XE(s)}</div>`).join('')}` : '<div class="small mut" style="margin-top:3px">Statement pembanding belum tersedia; perubahan kalimat tidak diklaim.</div>'}
+        ${st.text ? `<details class="exp" style="margin-top:5px;color:var(--tx)"><summary class="small">Baca teks statement (${XE(st.text.length)} karakter)</summary><div class="small" style="margin-top:4px;line-height:1.5">${XE(st.text)}</div></details>` : (st.error ? `<div class="small" style="color:var(--no);margin-top:3px">Statement gagal dibaca: ${XE(st.error)}</div>` : '')}
+      </div>` : ''}
+      ${mi ? `<div class="exp" style="margin-top:8px;color:var(--tx)"><b>🗂️ Minutes FOMC terakhir</b> <span class="small mut">${mi.at ? new Date(mi.at).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' }) : ''}${mi.url ? ' · <a href="' + XE(mi.url) + '" target="_blank" rel="noopener">sumber resmi</a>' : ''}</span>${mi.excerpt ? `<details style="margin-top:4px"><summary class="small">Kutipan minutes</summary><div class="small" style="margin-top:3px;line-height:1.5">${XE(mi.excerpt)}</div></details>` : (mi.error ? `<div class="small" style="color:var(--no);margin-top:3px">Minutes gagal dibaca: ${XE(mi.error)}</div>` : (mi.note ? `<div class="small mut" style="margin-top:3px">${XE(mi.note)}</div>` : ''))}</div>` : ''}
+      ${blsRows ? `<div class="exp" style="margin-top:8px;color:var(--tx)"><b>📊 Angka resmi BLS</b><div class="small mut">Langsung dari api.bls.gov — lembaga penerbit rilis.</div>${blsRows}</div>` : (bls && bls.note ? `<div class="small mut" style="margin-top:8px">${XE(bls.note)}</div>` : '')}
+      ${fedItems ? `<div class="exp" style="margin-top:8px;color:var(--tx)"><b>📰 Rilis resmi Fed relevan</b>${fedItems}</div>` : ''}
+    </div>`;
+  }
+
+  function wartaCard(j) {
+    const w = j.warta;
+    if (!w || !w.items || !w.items.length) return '';
+    return `<div class="card"><div class="rb-card-head"><h3>🇮🇩 Warta Ekonomi — konteks berita</h3><span class="rb-pill">${XE(w.matched ? w.matched + ' relevan' : 'umum')}</span></div>
+      <div class="small mut">${XE(w.note || '')}</div>
+      ${w.items.map(x => `<div class="item"><span>${x.url ? `<a href="${XE(x.url)}" target="_blank" rel="noopener">${XE(x.title)}</a>` : XE(x.title)}<div class="small mut">${XE(x.source || 'Warta Ekonomi')}${x.ageH != null ? ' · ' + XE(x.ageH) + ' jam lalu' : ''}</div></span></div>`).join('')}
+      <div class="small mut" style="margin-top:5px">Judul media hanya konteks. Angka dan arah rilis tetap dari BLS/FRED, TradingView, dan FairEconomy yang saling diverifikasi.</div></div>`;
+  }
+
   function macroCard(j) {
     const m = j.macroBoard;
     if (!m || !m.items || !m.items.length) return '';
@@ -1636,15 +1699,24 @@
     const buy = j.direction === 'BUY', neutral = j.direction === 'NETRAL';
     const col = neutral ? 'var(--warn)' : buy ? 'var(--ok)' : 'var(--no)';
     const sp = j.spike || {};
+    const pre = !!(j.event && j.event.released === false);
+    const vf = j.verify || null;
+    const vt = j.timing || {};
     return `<div class="card" style="border-left:5px solid ${col}">
       <div class="rb-verdict ${neutral ? 'neutral' : buy ? 'buy' : 'sell'}"${neutral ? ' style="color:var(--warn)"' : ''}>
         <div class="rb-verdict-label">Putusan mesin · ${XE(j.name || j.focus)}</div>
         <div class="rb-verdict-main"${neutral ? ' style="color:var(--warn)"' : ''}>${XE(j.direction)}</div>
-        <div class="rb-verdict-sub">XAUUSD — ${neutral ? 'belum ada arah yang cukup; tunggu bukti' : 'satu arah final'}</div>
+        <div class="rb-verdict-sub">XAUUSD — ${pre ? 'rilis belum terbit: arah belum ada, tunggu angka & reaksi' : neutral ? 'belum ada arah yang cukup; tunggu bukti' : 'satu arah final'}</div>
         <div class="rb-verdict-spike${sp.likely ? '' : ' no'}">${sp.measured ? '⚡ Spike terukur' : sp.likely ? '⚡ Spike diperkirakan' : 'Tidak ada spike'}
           ${sp.sizePips ? ' · ' + XE(sp.sizePips.min) + '–' + XE(sp.sizePips.max) + ' pip' : ''}${sp.windowMin ? ' · ±' + XE(sp.windowMin) + ' menit' : ''}${sp.firstDir ? ' · arah pertama ' + XE(sp.firstDir) : ''}</div>
       </div>
+      ${pre && vt.preDir ? `<div class="small" style="margin-top:6px;color:var(--warn)">Bias posisi pasar pra-rilis: <b>${XE(vt.preDir)}</b> (${XE(vt.preConfidence)}%) — posisi harga SEBELUM rilis, bukan arah data rilis.</div>` : ''}
       <div class="small mut" style="margin-top:8px">Sumber arah: <b>${XE(j.directionSource || '—')}</b> · skor akhir ${XE(j.score)} · harga ${num(j.price)} (${XE(j.priceSource || '—')})</div>
+      ${vf ? `<div class="exp" style="margin-top:8px;color:var(--tx)"><b>🔎 Verifikasi angka rilis — ${XE(vf.metric)}</b>
+        <div class="small" style="margin-top:3px;color:${vf.agree === false ? 'var(--no)' : vf.ok ? 'var(--tx)' : 'var(--warn)'}">${XE(vf.note)}</div>
+        ${(vf.rows || []).map(r => `<div class="item"><span>${XE(r.provider)}<div class="small mut">${XE(r.metric)}${r.ts ? ' · ' + new Date(r.ts).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' }) : ''}</div></span><span class="small" style="text-align:right"><b>${r.actual == null ? '—' : XE(r.actual)}</b> ${XE(r.unit || '')}<div class="mut">konsensus ${r.forecast == null ? '—' : XE(r.forecast)}${r.previous == null ? '' : ' · prev ' + XE(r.previous)}</div></span></div>`).join('')}
+        ${(vf.conflict || []).length ? `<div class="warn" style="margin-top:5px">${vf.conflict.map(x => XE(x)).join('<br>')}</div>` : ''}
+      </div>` : ''}
       ${j.directionSource && /rilis terakhir/i.test(j.directionSource) ? `<div class="small" style="margin-top:4px;color:var(--warn)">Arah utama mengikuti data rilis terakhir yang sudah nyata; skor pasar hanya konfirmasi. Aktual rilis berikutnya belum dipakai.</div>` : ''}
       ${j.aiPanel && j.aiPanel.votes && j.aiPanel.votes.BUY + j.aiPanel.votes.SELL > 0 && (j.aiPanel.votes.BUY > j.aiPanel.votes.SELL ? 'BUY' : 'SELL') !== j.direction ? `<div class="small" style="margin-top:4px;color:var(--warn)">Panel AI mayoritas ${XE(j.aiPanel.votes.BUY > j.aiPanel.votes.SELL ? 'BUY' : 'SELL')}; arah final tetap ${XE(j.direction)} dari data terakhir + konfirmasi pasar. Panel hanya konteks, bukan sinyal kedua.</div>` : ''}
       ${j.reaction ? `<div class="exp" style="margin-top:8px;color:var(--tx)"><b>📈 Reaksi nyata setelah ${XE(j.reaction.tag)} terbit:</b> <b>${pips(j.reaction.netPips)} pip → ${XE(j.reaction.dir)}</b><div class="small mut">${XE(j.reaction.agoMin)} menit lalu · anchor ${num(j.reaction.anchor)} → ${num(j.reaction.last)} · rentang ${XE(j.reaction.rangePips)} pip (${XE(j.reaction.bar)})</div></div>` : ''}</div>`;
@@ -1905,7 +1977,7 @@
     if (!out) return;
     if (!j) { out.innerHTML = ''; return; }
     if (!j.ok) { out.innerHTML = `<div class="card"><div class="warn">${XE(j.error || 'Data tidak tersedia')}</div><div class="small mut" style="margin-top:6px">Server mencoba ulang otomatis; data tersimpan per akun tetap dipertahankan bila sudah ada.</div></div>`; return; }
-    out.innerHTML = verdictCard(j) + timingCard(j) + newsPlaybookCard(j) + releaseCompareCard(j) + eventCard(j) + releaseCard(j) + panelCard(j) + evidenceCard(j) + docCard(j) + fundamentalCard(j) + macroCard(j) + marketCard(j) + wireCard(j) + sourcesCard(j) + dataCard(j) + knowledgeCard(j.knowledge, 'Bukti global terpercaya: situs resmi, industri, media, YouTube & akademi emas') + (cached ? '<div class="small mut" style="margin-top:6px">Data tersimpan per akun — refresh otomatis tiap 15 menit, tombol manual berjeda 10 menit (hemat AI).</div>' : '');
+    out.innerHTML = verdictCard(j) + timingCard(j) + officialDocsCard(j) + newsPlaybookCard(j) + releaseCompareCard(j) + eventCard(j) + releaseCard(j) + panelCard(j) + evidenceCard(j) + docCard(j) + fundamentalCard(j) + wartaCard(j) + macroCard(j) + marketCard(j) + wireCard(j) + sourcesCard(j) + dataCard(j) + knowledgeCard(j.knowledge, 'Bukti global terpercaya: situs resmi, industri, media, YouTube & akademi emas') + (cached ? '<div class="small mut" style="margin-top:6px">Data tersimpan per akun — refresh otomatis tiap 15 menit, DAN dihitung ulang 45 detik, 2 menit 45 detik, serta 10 menit setelah jam rilis fokus agar angka rilis tidak tampil dengan arah pra-rilis. Tombol manual berjeda 10 menit (hemat AI).</div>' : '');
     startNewsClock(j.event && j.event.when);
   }
 
