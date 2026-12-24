@@ -1,0 +1,12 @@
+{
+  "name": "ruang-belajar",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Ruang Belajar — Belajar, Bahasa, Trading",
+  "scripts": {
+    "test": "node --test tests/"
+  },
+  "dependencies": {
+    "ws": "^8.18.0"
+  }
+}

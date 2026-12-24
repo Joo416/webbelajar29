@@ -1,0 +1,205 @@
+rules_version = '2';
+/* ==========================================================================
+   RUANG BELAJAR — aturan Firestore lengkap.
+
+   Prinsip:
+   1. Semua data pengguna bisa disimpan permanen tanpa ditolak, selama pemilik
+      yang menulis: soal, hasil, chat, catatan, kata, jurnal, papan peringkat.
+   2. Data yang menentukan status/izin (status, admin, trading, pelajaran)
+      HANYA bisa diubah admin. Pemilik tidak bisa menaikkan haknya sendiri.
+   3. Admin (daftar email di bawah atau field admin=true) boleh mengelola
+      pengguna, izin Trading, dan akses pelajaran spesial (Psikologi/Sosiologi).
+   4. Selain aturan di bawah, akses ditolak (default deny).
+   ========================================================================== */
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+    function verified() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+    function mail() {
+      return request.auth.token.email.lower();
+    }
+    function adminEmails() {
+      return ['amoraarik6@gmail.com'];
+    }
+    function isAdmin() {
+      return verified() && mail() in adminEmails();
+    }
+    function userDoc(email) {
+      return /databases/$(database)/documents/pengguna/$(email);
+    }
+    function me() {
+      return userDoc(mail());
+    }
+    function isActive() {
+      return verified() && exists(me()) && get(me()).data.status == 'aktif';
+    }
+    function izinDoc(email) {
+      return /databases/$(database)/documents/izin_trading/$(email);
+    }
+    function hasTrading() {
+      return isAdmin() || (isActive()
+        && exists(izinDoc(mail()))
+        && get(izinDoc(mail())).data.status == 'disetujui');
+    }
+    /* Akun yang boleh menyimpan data belajar: admin atau status aktif. */
+    function canLearn() {
+      return isAdmin() || isActive();
+    }
+    function isOwnerUid() {
+      return request.auth != null && request.resource != null
+        && request.resource.data.uid == request.auth.uid;
+    }
+
+    /* ---------------- pengguna (profil, status, izin) ---------------- */
+    match /pengguna/{id} {
+      allow get: if isAdmin() || (verified() && id == mail());
+      allow list: if isAdmin();
+
+      /* Akun baru mendaftar sendiri dengan status menunggu. Field hak akses
+         dilarang ada di dokumen baru. */
+      allow create: if verified()
+        && id == mail()
+        && request.resource.data.email == mail()
+        && request.resource.data.status == 'menunggu'
+        && !request.resource.data.keys().hasAny(['admin', 'trading', 'pelajaran', 'akses']);
+
+      /* Pemilik boleh memperbarui profilnya (nama/foto/uid/waktu terakhir),
+         tetapi tidak boleh mengubah status, admin, trading, atau pelajaran. */
+      allow update: if verified()
+        && id == mail()
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys()
+             .hasOnly(['nama', 'foto', 'uid', 'terakhir']);
+
+      allow create, update, delete: if isAdmin();
+    }
+
+    /* ---------------- izin Trading ---------------- */
+    match /izin_trading/{id} {
+      allow get: if isAdmin() || (verified() && id == mail());
+      allow list: if isAdmin()
+        || (verified() && resource.data.uid == request.auth.uid);
+
+      allow create: if verified()
+        && id == mail()
+        && request.resource.data.email == mail()
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.status == 'menunggu'
+        && request.resource.data.keys().hasOnly(['email', 'uid', 'status', 'pesan', 'dibuat']);
+
+      /* Pemilik hanya bisa mengajukan ulang setelah ditolak/dicabut. */
+      allow update: if isAdmin() || (verified()
+        && id == mail()
+        && resource.data.status in ['ditolak', 'dicabut']
+        && request.resource.data.status == 'menunggu'
+        && request.resource.data.diff(resource.data).affectedKeys()
+             .hasOnly(['status', 'pesan', 'diminta', 'uid', 'email', 'dibuat']));
+
+      allow delete: if isAdmin();
+    }
+
+    /* ---------- permintaan izin pelajaran spesial (Psikologi/Sosiologi) ----------
+       Pengguna hanya bisa MENGAJUKAN (status tetap 'menunggu'); hanya admin yang
+       boleh menyetujui/mencabut. Izin yang berlaku tetap disimpan di
+       pengguna/{email}.pelajaran dan hanya admin yang bisa menulisnya. */
+    match /izin_pelajaran/{id} {
+      allow get: if isAdmin() || (verified() && id == mail());
+      allow list: if isAdmin()
+        || (verified() && resource.data.uid == request.auth.uid);
+
+      allow create: if verified()
+        && id == mail()
+        && request.resource.data.email == mail()
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.status == 'menunggu'
+        && request.resource.data.keys().hasOnly(['email', 'uid', 'status', 'mapel', 'pesan', 'diminta']);
+
+      allow update: if isAdmin() || (verified()
+        && id == mail()
+        && resource.data.status in ['ditolak', 'dicabut']
+        && request.resource.data.status == 'menunggu'
+        && request.resource.data.diff(resource.data).affectedKeys()
+             .hasOnly(['status', 'mapel', 'pesan', 'diminta']));
+
+      allow delete: if isAdmin() || (verified() && id == mail());
+    }
+
+    /* ---------------- papan peringkat ---------------- */
+    match /papan/{uid} {
+      allow get, list: if canLearn();
+      allow create, update: if canLearn()
+        && uid == request.auth.uid
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.nama is string
+        && request.resource.data.foto is string
+        && request.resource.data.xp is int && request.resource.data.xp >= 0
+        && request.resource.data.streak is int && request.resource.data.streak >= 0
+        && request.resource.data.today is int && request.resource.data.today >= 0
+        && request.resource.data.target is int && request.resource.data.target > 0
+        && request.resource.data.minggu is int && request.resource.data.minggu >= 0
+        && (!request.resource.data.keys().hasAny(['sBenar']) || (request.resource.data.sBenar is int && request.resource.data.sBenar >= 0))
+        && (!request.resource.data.keys().hasAny(['sSalah']) || (request.resource.data.sSalah is int && request.resource.data.sSalah >= 0))
+        && (!request.resource.data.keys().hasAny(['sTotal']) || (request.resource.data.sTotal is int && request.resource.data.sTotal >= 0))
+        && (!request.resource.data.keys().hasAny(['tBenar']) || (request.resource.data.tBenar is int && request.resource.data.tBenar >= 0))
+        && (!request.resource.data.keys().hasAny(['tSalah']) || (request.resource.data.tSalah is int && request.resource.data.tSalah >= 0))
+        && (!request.resource.data.keys().hasAny(['tTotal']) || (request.resource.data.tTotal is int && request.resource.data.tTotal >= 0))
+        && (!request.resource.data.keys().hasAny(['uBenar']) || (request.resource.data.uBenar is int && request.resource.data.uBenar >= 0))
+        && (!request.resource.data.keys().hasAny(['uSalah']) || (request.resource.data.uSalah is int && request.resource.data.uSalah >= 0))
+        && (!request.resource.data.keys().hasAny(['uTotal']) || (request.resource.data.uTotal is int && request.resource.data.uTotal >= 0))
+        && request.resource.data.keys().hasOnly(['uid', 'nama', 'foto', 'xp', 'streak', 'today', 'target', 'minggu', 'updated',
+             'sBenar', 'sSalah', 'sTotal', 'tBenar', 'tSalah', 'tTotal', 'uBenar', 'uSalah', 'uTotal']);
+      allow delete: if isAdmin();
+    }
+
+    /* ---------------- data belajar & jurnal ---------------- */
+    match /{col}/{docId} {
+
+      /* soal, hasil, chat, catatan, kata, favorit — milik satu akun. */
+      allow read: if col in ['soal', 'hasil', 'chat', 'catatan', 'kata', 'favorit']
+        && canLearn()
+        && resource.data.uid == request.auth.uid;
+
+      allow create: if col in ['soal', 'hasil', 'chat', 'catatan', 'kata', 'favorit']
+        && canLearn()
+        && isOwnerUid();
+
+      allow update: if col in ['soal', 'hasil', 'chat', 'catatan', 'kata', 'favorit']
+        && canLearn()
+        && resource.data.uid == request.auth.uid
+        && isOwnerUid();
+
+      allow delete: if col in ['soal', 'hasil', 'chat', 'catatan', 'kata', 'favorit']
+        && canLearn()
+        && resource.data.uid == request.auth.uid;
+
+      /* jurnal: riwayat signal, state, dan tombstone.
+         get dokumen yang belum ada diizinkan hanya bila id berawalan uid
+         sendiri, supaya transaksi create (tx.get -> tx.set) tidak ditolak.
+         Dokumen yang sudah ada tetap wajib milik sendiri. */
+      allow get: if col == 'jurnal' && hasTrading()
+        && ((resource != null && resource.data.uid == request.auth.uid)
+            || (resource == null && docId.matches(request.auth.uid + '_.*')));
+
+      allow list: if col == 'jurnal' && hasTrading()
+        && resource.data.uid == request.auth.uid;
+
+      allow create: if col == 'jurnal'
+        && hasTrading()
+        && isOwnerUid();
+
+      allow update: if col == 'jurnal'
+        && hasTrading()
+        && resource.data.uid == request.auth.uid
+        && isOwnerUid();
+
+      allow delete: if col == 'jurnal'
+        && hasTrading()
+        && resource.data.uid == request.auth.uid;
+    }
+  }
+}

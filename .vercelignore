@@ -1,0 +1,19 @@
+# Berkas yang tidak perlu diunggah ke Vercel.
+# PENTING: jangan pernah menambahkan login.html, rb-firebase-config.js,
+# rb-auth.js, index.html, atau folder api/ ke daftar ini — halaman masuk dan
+# konfigurasi Firebase publik harus ikut terunggah apa adanya.
+vercel.token
+.env
+.env.*
+.vercel/
+preview-*.png
+.freebuff/
+.aicheck
+
+# Penegasan: berkas halaman masuk & konfigurasi publik tetap diunggah.
+!login.html
+!rb-firebase-config.js
+!rb-auth.js
+!index.html
+!api/
+!api/**
