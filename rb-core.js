@@ -140,7 +140,12 @@ html[data-theme=light] .rb-day.l4{background:rgba(79,95,232,.34)}
 .rb-chatbar input,.rb-chatbar textarea{flex:1 1 auto;min-width:0}
 /* Kolom tanya tumbuh ke bawah mengikuti isi (maks 40% tinggi layar), jadi teks
    panjang bisa dibaca utuh tanpa menggeser ke samping. */
-.rb-chatbar textarea{resize:none;overflow-y:hidden;line-height:1.5;min-height:46px;max-height:40vh;padding:12px 14px!important;display:block;white-space:pre-wrap}
+.rb-chatbar textarea{resize:none;overflow-y:hidden;line-height:1.5;min-height:70px;max-height:40vh;padding:12px 14px!important;display:block;white-space:pre-wrap}
+/* Dua kontrol tutor (tingkat + pemeriksaan jawaban): di layar ponsel
+dibungkus agar teks panjang tidak terpotong di setengah lebar. */
+.rb-tutor-opts{flex-wrap:wrap;align-items:flex-end}
+.rb-tutor-opts>div{flex:1 1 170px;min-width:0}
+.rb-tutor-opts .rb-pill.y{min-height:46px;border-radius:10px!important;padding:9px 12px!important;line-height:1.35;text-align:center;white-space:normal}
 .rb-chatbar .btn{flex:0 0 auto;min-height:46px;align-self:flex-end}
 .rb-chatbar .rb-cichint{font-size:.68rem;color:var(--mut);margin-top:6px}
 @media(max-width:420px){.rb-chatbar .btn{padding:10px 14px}.rb-chatbar textarea{max-height:34vh}}
@@ -1042,9 +1047,9 @@ async function pTutor() {
     + '<button class="btn alt" style="margin-top:8px" onclick="S.tab=\'news\';home()">📰 Buka Analisis News (NFP, CPI, PPI, FOMC)</button>' : '';
   $('pane').innerHTML = '<div class="card"><h3>💬 Tutor ' + rb26Safe(S.mapel) + '</h3>'
     + '<div class="rb-focus"><span class="chip">🎯 Fokus: ' + rb26Safe(S.mapel) + '</span><span class="chip">📚 Materi + bank soal</span><span class="chip">🌍 Data global resmi</span><span class="chip">🔎 Selalu diperiksa silang</span></div>'
-    + '<div class="row">' + lvSel + verSel + '</div>'
+    + '<div class="row rb-tutor-opts">' + lvSel + verSel + '</div>'
     + '<div id="chat" style="margin-top:10px"></div>'
-    + '<div class="rb-chatbar"><textarea id="ci" rows="1" spellcheck="true" aria-label="Tulis pertanyaan untuk tutor" placeholder="' + (trade ? 'Tanya konsep trading, sesi, atau strategi...' : 'Tanya materi, minta contoh, atau tempel teks panjang yang ingin dijelaskan...') + '" oninput="rbChatGrow(this)" onkeydown="if(event.key===\'Enter\'&&!event.shiftKey){event.preventDefault();send2()}"></textarea><button class="btn" onclick="send2()">Kirim</button></div>'
+    + '<div class="rb-chatbar"><textarea id="ci" rows="1" spellcheck="true" aria-label="Tulis pertanyaan untuk tutor" placeholder="' + (trade ? 'Tanya konsep trading, sesi, atau strategi...' : 'Tanya materi atau tempel teks yang ingin dijelaskan...') + '" oninput="rbChatGrow(this)" onkeydown="if(event.key===\'Enter\'&&!event.shiftKey){event.preventDefault();send2()}"></textarea><button class="btn" onclick="send2()">Kirim</button></div>'
     + '<div class="rb-cichint">Enter = kirim · Shift+Enter = baris baru · kolom memanjang ke bawah untuk teks panjang</div>'
     + '<div class="rb-suggest" style="margin-top:8px"><button class="x" type="button" onclick="rb26Quick(\'ringkas\')">✨ Ringkas materi</button><button class="x" type="button" onclick="rb26Quick(\'contoh\')"> Contoh soal</button><button class="x" type="button" onclick="rb26Quick(\'langkah\')">🧭 Langkah penyelesaian</button></div>'
     + '<details class="rb-accordion" style="margin-top:10px"><summary>🧭 Cara tutor menjawab (biar mudah dipahami)</summary><div class="rb-acc-body"><ol style="margin:6px 0 0;padding-left:18px"><li><b>Inti jawaban</b> langsung di awal.</li><li><b>Istilah sulit</b> dijelaskan dengan bahasa sehari-hari atau analogi.</li><li><b>Langkah</b> diurutkan dengan nomor atau poin.</li><li><b>Contoh nyata</b> dan kesalahan umum yang perlu dihindari.</li><li><b>Ringkasan</b> singkat dan pertanyaan pengecek pemahaman.</li></ol><div class="small mut" style="margin-top:8px">Sumber: situs resmi/pemerintah, ensiklopedia, profil negara &amp; indikator Bank Dunia, dan video penjelas. Angka selalu disertai tahun data dan diperiksa ulang oleh model kedua.</div></div></details>'

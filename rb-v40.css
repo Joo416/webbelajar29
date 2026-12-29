@@ -1236,3 +1236,20 @@ html[data-theme] .tabs button.on, html[data-theme] .stabs button.on {
 @media (prefers-reduced-motion: reduce) {
   .chip { transition: none; }
 }
+
+/* POLES v43 — perbaikan dari audit layar ponsel/laptop */
+/* Target harian: rb-v36 mengunci tinggi 32px, sementara padding dari rb-v40
+   lebih besar, sehingga teks pilihan terpotong dan tampak kosong. */
+.v21-target { flex-wrap: wrap; }
+.v21-target select {
+  height: auto !important; min-height: 38px !important;
+  padding: 7px 10px !important; font-size: .8rem !important; line-height: 1.25 !important;
+  width: auto !important; max-width: 100%; border-radius: 10px !important;
+}
+/* Sub-tab yang melebihi lebar layar: bungkus ke baris berikutnya agar tidak
+   ada tab yang terpotong di tepi kanan. */
+@media (max-width: 640px) {
+  .stabs { flex-wrap: wrap !important; overflow: visible !important; }
+  .stabs button { flex: 1 1 auto !important; }
+  .rb-achg { flex-wrap: wrap !important; overflow: visible !important; }
+}
