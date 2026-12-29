@@ -1326,22 +1326,32 @@ html.rb-lite .rb-hero:after { display: none !important; }
   font-size: .62rem !important; font-weight: 800; letter-spacing: -.02em;
 }
 
-/* ----- kualitas video: wadah diperbesar agar YouTube mengizinkan 720p/1080p ----- */
-.rbm.q720 .rbm-frame { height: clamp(230px, 34vh, 430px); }
-.rbm.q1080 .rbm-frame { height: clamp(280px, 46vh, 720px); }
+/* ----- kualitas video: wadah 16:9, iframe memakai kanvas internal besar ----- */
+.rbm.q480 .rbm-frame,
+.rbm.q720 .rbm-frame,
+.rbm.q1080 .rbm-frame {
+  height: auto !important; aspect-ratio: 16 / 9 !important;
+  width: 100%; max-width: min(100%, calc(46vh * 16 / 9));
+  margin-inline: auto;
+}
+.rbm.q1080 .rbm-frame { max-width: min(100%, calc(50vh * 16 / 9)); }
+.rbm.full.q480 .rbm-frame, .rbm.full.q720 .rbm-frame, .rbm.full.q1080 .rbm-frame,
+.rbm.cinema.q480 .rbm-frame, .rbm.cinema.q720 .rbm-frame, .rbm.cinema.q1080 .rbm-frame {
+  max-width: none !important; aspect-ratio: auto !important;
+  height: 100% !important; width: 100% !important; margin: 0 !important;
+}
 @container rbmwin (min-width: 980px) {
-  .rbm.q720 .rbm-frame { height: clamp(260px, 38vh, 480px); }
   .rbm.q1080 .rbm-player-zone {
     grid-template-columns: minmax(0, 1fr);
     grid-template-areas: "stage" "progress" "viz" "ctrl" "modes" "fold";
   }
   .rbm.q1080 .rbm-3d { display: none !important; }
-  .rbm.q1080 .rbm-frame { height: clamp(320px, 48vh, 720px); }
   .rbm.q1080 .rbm-fold { justify-self: end; }
 }
 @media (max-width: 720px) {
-  .rbm.q720 .rbm-frame { height: clamp(200px, 30vh, 300px) !important; }
-  .rbm.q1080 .rbm-frame { height: clamp(220px, 34vh, 340px) !important; }
+  .rbm.q480 .rbm-frame, .rbm.q720 .rbm-frame, .rbm.q1080 .rbm-frame {
+    max-width: 100% !important;
+  }
 }
 @media (max-width: 600px) {
   .rbm .rbm-transport { gap: 6px; }

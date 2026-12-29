@@ -349,6 +349,14 @@
       '</div>';
     document.body.appendChild(wrap);
     RBM.panel = wrap;
+    /* Wadah video berubah ukuran (layar penuh, putar layar, ganti kualitas):
+       skala iframe ikut dihitung ulang agar gambar selalu pas. */
+    if (window.ResizeObserver) {
+      try {
+        var frmRO = wrap.querySelector('.rbm-frame');
+        if (frmRO) new ResizeObserver(function () { if (RBM.panel && RBM.panel.classList.contains('on')) sizePlayerToFrame(); }).observe(frmRO);
+      } catch (e) { }
+    }
     /* Bilah mini adalah elemen MANDIRI di luar panel. Saat dikecilkan, panel
        dibuat transparan dan tidak menahan klik (.rbm.min; lihat setMini),
        sementara iframe pemutar tetap berada di viewport agar audio jalan. */
@@ -1299,6 +1307,7 @@
     miniIdleStart();
     vizSync();
     paintQualityNow();
+    setTimeout(sizePlayerToFrame, 80);
     var q = $('rbm-q');
     if (q && !RBM.cinema && !RBM.results.length && !q.value) setTimeout(function () { try { q.focus({ preventScroll: true }); } catch (e) { } }, 220);
   }
@@ -1981,6 +1990,7 @@
     /* Ukuran pemutar ikut pilihan kualitas: YouTube membatasi kualitas
        berdasarkan ukuran pemutar, jadi 720p/1080p butuh wadah lebih besar. */
     if (RBM.panel) {
+      RBM.panel.classList.toggle('q480', RBM.quality === '480');
       RBM.panel.classList.toggle('q720', RBM.quality === '720');
       RBM.panel.classList.toggle('q1080', RBM.quality === '1080');
     }
@@ -1999,13 +2009,41 @@
   }
   var QTIMER = [];
   function qualityTimersClear() { QTIMER.forEach(clearTimeout); QTIMER = []; }
-  /* Samakan ukuran iframe YouTube dengan wadahnya supaya batas kualitas naik. */
+  /* Kualitas video: kanvas internal iframe diperbesar sesuai pilihan lalu
+     diskalakan pas ke wadah. YouTube membatasi kualitas berdasarkan ukuran
+     pemutar (pemutar kecil dikunci 480p), jadi 720p/1080p butuh kanvas internal
+     1280x720 / 1920x1080 walau tampilannya tetap muat di panel. */
+  var QUALITY_BOX = { '480': [854, 480], '720': [1280, 720], '1080': [1920, 1080] };
+  function playerFrameEl() {
+    try { if (RBM.player && RBM.player.getIframe) return RBM.player.getIframe(); } catch (e) { }
+    var f = document.querySelector('#rbMusicPanel .rbm-frame');
+    return f ? f.querySelector('iframe') : null;
+  }
   function sizePlayerToFrame() {
     try {
       var f = document.querySelector('#rbMusicPanel .rbm-frame');
-      if (!RBM.player || !RBM.player.setSize || !f) return;
-      var r = f.getBoundingClientRect();
-      if (r.width > 60 && r.height > 40) RBM.player.setSize(Math.round(r.width), Math.round(r.height));
+      var ifr = playerFrameEl();
+      if (!f || !ifr) return;
+      var r = f.getBoundingClientRect(), fw = r.width, fh = r.height;
+      if (fw < 20 || fh < 20) return;
+      var box = QUALITY_BOX[String(RBM.quality || 'auto')];
+      if (!box) {
+        ['width', 'height', 'position', 'left', 'top', 'transform', 'transform-origin', 'max-width', 'max-height'].forEach(function (k) { ifr.style.removeProperty(k); });
+        if (RBM.player && RBM.player.setSize) RBM.player.setSize(Math.round(fw), Math.round(fh));
+        return;
+      }
+      var iw = box[0], ih = box[1];
+      var scale = Math.min(fw / iw, fh / ih);
+      var ox = Math.round((fw - iw * scale) / 2), oy = Math.round((fh - ih * scale) / 2);
+      ifr.style.setProperty('position', 'absolute', 'important');
+      ifr.style.setProperty('left', '0', 'important');
+      ifr.style.setProperty('top', '0', 'important');
+      ifr.style.setProperty('width', iw + 'px', 'important');
+      ifr.style.setProperty('height', ih + 'px', 'important');
+      ifr.style.setProperty('max-width', 'none', 'important');
+      ifr.style.setProperty('max-height', 'none', 'important');
+      ifr.style.setProperty('transform-origin', '0 0', 'important');
+      ifr.style.setProperty('transform', 'translate(' + ox + 'px,' + oy + 'px) scale(' + scale.toFixed(4) + ')', 'important');
     } catch (e) { }
   }
   function applyQuality() {
@@ -2057,10 +2095,12 @@
     RBM.quality = v;
     store('quality', v);
     paintQualitySelects();
-    setTimeout(sizePlayerToFrame, 80);
     applyQuality();
-    reloadForQuality();
-    note(v === 'auto' ? 'Kualitas video: otomatis (disesuaikan YouTube).' : 'Kualitas video diminta: ' + v + 'p. Pemutar diperbesar agar YouTube mengizinkan kualitas ini; bila koneksi lambat, YouTube dapat menurunkan sementara.');
+    /* Muat ulang setelah wadah dan kanvas internal selesai diubah ukurannya,
+       supaya YouTube memilih stream sesuai kanvas baru (1920x1080 untuk 1080p). */
+    qualityTimersClear();
+    setTimeout(function () { sizePlayerToFrame(); reloadForQuality(); applyQuality(); }, 80);
+    note(v === 'auto' ? 'Kualitas video: otomatis (disesuaikan YouTube).' : 'Kualitas video diminta: ' + v + 'p. Pemutar memakai kanvas ' + (QUALITY_BOX[v] ? QUALITY_BOX[v][0] + '×' + QUALITY_BOX[v][1] : '') + ' agar YouTube mengirim kualitas ini; bila koneksi lambat, YouTube dapat menurunkan sementara.');
   };
 
   window.rbMusicSearch = function () {
@@ -2136,6 +2176,7 @@
       vizSync();
     }
   });
+  window.addEventListener('resize', function () { if (RBM.panel && RBM.panel.classList.contains('on') && !RBM.minimized) sizePlayerToFrame(); });
   window.addEventListener('focus', function () { if (RBM.wantPlay) resumeIfStopped(); });
   window.addEventListener('pageshow', function (e) { if (e && e.persisted && RBM.wantPlay) resumeIfStopped(); });
   window.addEventListener('pagehide', function () { sessSave(); });
