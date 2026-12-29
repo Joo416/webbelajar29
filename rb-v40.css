@@ -1049,13 +1049,25 @@ html.rbm-bg .rbm-mini * { animation-play-state: paused !important; }
   height: 100% !important; max-height: none !important; margin: 0 !important;
   padding: 0 !important; overflow: hidden !important; background: #000 !important;
 }
+/* Zona pemutar layar penuh: video mengisi layar, kontrol disusun sebagai
+   tumpukan bawah (mode → progres → tombol). Dengan flex, tumpukan mengikuti
+   tinggi isinya, jadi tidak pernah saling menimpa di layar sempit/pendek. */
 .rbm.full .rbm-player-zone, .rbm.cinema .rbm-player-zone {
-  position: absolute !important; inset: 0 !important; display: block !important;
-  padding: 0 !important; border: 0 !important; background: #000 !important;
+  position: absolute !important; inset: 0 !important;
+  display: flex !important; flex-direction: column !important;
+  justify-content: flex-end !important; align-items: stretch !important;
+  gap: 6px !important; padding: 0 !important; border: 0 !important; background: #000 !important;
 }
+.rbm.full .rbm-player-zone::after, .rbm.cinema .rbm-player-zone::after {
+  content: ""; position: absolute; left: 0; right: 0; bottom: 0; z-index: 7;
+  height: min(62%, 300px); pointer-events: none;
+  background: linear-gradient(0deg, rgba(0, 0, 0, .9), rgba(0, 0, 0, .5) 45%, rgba(0, 0, 0, 0));
+  transition: opacity .25s ease;
+}
+.rbm.full.hideui .rbm-player-zone::after, .rbm.cinema.hideui .rbm-player-zone::after { opacity: 0; }
 .rbm.full .rbm-stage, .rbm.cinema .rbm-stage {
   position: absolute !important; inset: 0 !important; width: 100% !important; height: 100% !important;
-  display: flex !important; align-items: center; justify-content: center;
+  display: flex !important; align-items: center; justify-content: center; z-index: 0;
 }
 .rbm.full .rbm-frame, .rbm.cinema .rbm-frame {
   width: 100% !important; height: 100% !important; max-height: none !important;
@@ -1070,27 +1082,33 @@ html.rbm-bg .rbm-mini * { animation-play-state: paused !important; }
 .rbm.full .rbm-fold, .rbm.cinema .rbm-fold,
 .rbm.full .rbm-library, .rbm.cinema .rbm-library,
 .rbm.full .rbm-qbadge, .rbm.cinema .rbm-qbadge { display: none !important; }
+/* Kepala panel di layar penuh: satu baris ringkas (judul + tombol), supaya
+   tidak memakan ruang video dan tidak menumpuk di ponsel. */
 .rbm.full .rbm-head, .rbm.cinema .rbm-head {
   position: absolute !important; top: 0; left: 0; right: 0; z-index: 8;
+  display: flex !important; flex-wrap: nowrap !important; align-items: center !important;
   background: linear-gradient(180deg, rgba(0, 0, 0, .84), rgba(0, 0, 0, .38) 55%, rgba(0, 0, 0, 0)) !important;
-  border: 0 !important; padding: 12px 18px 36px !important; gap: 12px;
+  border: 0 !important; padding: 10px 16px 30px !important; gap: 10px !important;
   transition: opacity .25s ease, transform .25s ease;
 }
+.rbm.full .rbm-head .rbm-now, .rbm.cinema .rbm-head .rbm-now { flex: 1 1 auto !important; min-width: 0; }
+.rbm.full .rbm-head .rbm-tools, .rbm.cinema .rbm-head .rbm-tools { flex: 0 0 auto !important; }
 .rbm.full .rbm-head .rbm-disc, .rbm.cinema .rbm-head .rbm-disc { display: none !important; }
-.rbm.full .rbm-head .rbm-now b, .rbm.cinema .rbm-head .rbm-now b { color: #fff !important; }
-.rbm.full .rbm-head .rbm-now span#rbm-sub, .rbm.cinema .rbm-head .rbm-now span#rbm-sub { color: rgba(255, 255, 255, .8) !important; }
-.rbm.full .rbm-head .rbm-eyebrow, .rbm.cinema .rbm-head .rbm-eyebrow { color: #fff !important; background: rgba(255, 255, 255, .18) !important; }
+.rbm.full .rbm-head .rbm-eyebrow, .rbm.cinema .rbm-head .rbm-eyebrow { display: none !important; }
+.rbm.full .rbm-head .rbm-now span#rbm-sub, .rbm.cinema .rbm-head .rbm-now span#rbm-sub { display: none !important; }
+.rbm.full .rbm-head .rbm-ico[onclick="rbMusicMin()"], .rbm.cinema .rbm-head .rbm-ico[onclick="rbMusicMin()"] { display: none !important; }
+.rbm.full .rbm-head .rbm-now b, .rbm.cinema .rbm-head .rbm-now b { color: #fff !important; font-size: .92rem !important; }
 .rbm.full .rbm-head .rbm-ico, .rbm.cinema .rbm-head .rbm-ico {
   color: #fff !important; border-color: rgba(255, 255, 255, .2) !important; background: rgba(0, 0, 0, .28) !important;
 }
 .rbm.full .rbm-head .rbm-ico:hover, .rbm.cinema .rbm-head .rbm-ico:hover { background: rgba(255, 255, 255, .16) !important; }
 .rbm.full .rbm-head .rbm-ico.play, .rbm.cinema .rbm-head .rbm-ico.play { background: var(--accent) !important; border-color: var(--accent) !important; color: #fff !important; }
 .rbm.full .rbm-controls, .rbm.cinema .rbm-controls {
-  position: absolute !important; left: 0; right: 0; bottom: 0; z-index: 8;
+  position: static !important; order: 3; z-index: 8; width: 100% !important;
   display: grid !important; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center; gap: 10px !important; margin: 0 !important;
-  padding: 58px 22px calc(16px + env(safe-area-inset-bottom, 0px)) !important;
-  background: linear-gradient(0deg, rgba(0, 0, 0, .88), rgba(0, 0, 0, .42) 55%, rgba(0, 0, 0, 0)) !important;
+  padding: 4px 20px calc(14px + env(safe-area-inset-bottom, 0px)) !important;
+  background: transparent !important;
   color: #fff; transition: opacity .25s ease, transform .25s ease;
 }
 .rbm.full .rbm-controls .rbm-btn, .rbm.cinema .rbm-controls .rbm-btn {
@@ -1101,15 +1119,16 @@ html.rbm-bg .rbm-mini * { animation-play-state: paused !important; }
 .rbm.full .rbm-vol, .rbm.cinema .rbm-vol { grid-column: 3; justify-self: end; max-width: 190px; }
 .rbm.full .rbm-vol-ico, .rbm.cinema .rbm-vol-ico { color: #fff !important; }
 .rbm.full .rbm-progress, .rbm.cinema .rbm-progress {
-  position: absolute !important; left: 22px; right: 22px; z-index: 8;
-  bottom: calc(92px + env(safe-area-inset-bottom, 0px)); padding: 0 !important;
+  position: static !important; order: 2; z-index: 8;
+  margin: 0 20px !important; padding: 0 !important; width: auto !important;
   transition: opacity .25s ease;
 }
 .rbm.full .rbm-times, .rbm.cinema .rbm-times { color: rgba(255, 255, 255, .82) !important; }
 .rbm.full .rbm-modes, .rbm.cinema .rbm-modes {
-  position: absolute !important; left: 22px; right: 22px; z-index: 8;
-  bottom: calc(136px + env(safe-area-inset-bottom, 0px));
-  display: flex !important; flex-wrap: wrap; justify-content: center; gap: 6px !important;
+  position: static !important; order: 1; z-index: 8;
+  display: flex !important; flex-wrap: wrap !important; justify-content: center !important; gap: 6px !important;
+  padding: 0 16px !important; margin: 0 !important; width: 100% !important; max-width: 100% !important;
+  overflow: visible !important; left: auto !important; right: auto !important; bottom: auto !important;
   transition: opacity .25s ease;
 }
 .rbm.full .rbm-modes > *, .rbm.cinema .rbm-modes > * { flex: 0 0 auto; }
@@ -1131,6 +1150,15 @@ html.rbm-bg .rbm-mini * { animation-play-state: paused !important; }
 
 /* ----- ponsel & tablet kecil: video tidak boleh menciut menjadi garis ----- */
 @media (max-width: 720px) {
+  /* Lembar bawah menempel penuh kiri-kanan; aturan v40 sebelumnya dikalahkan
+     oleh lebar .rbm-win v41 sehingga panel bergeser 28px ke kiri. */
+  .rbm .rbm-win {
+    left: 0 !important; right: 0 !important; top: auto !important; bottom: 0 !important;
+    margin: 0 !important; width: 100% !important; max-width: 100vw !important;
+    height: 92vh !important; max-height: 94vh !important;
+    border-radius: 16px 16px 0 0 !important; border-bottom: 0 !important;
+    padding-bottom: env(safe-area-inset-bottom, 0px) !important;
+  }
   .rbm .rbm-frame { height: clamp(160px, 26vh, 240px) !important; aspect-ratio: auto !important; }
 }
 @media (max-width: 600px) {
@@ -1149,18 +1177,20 @@ html.rbm-bg .rbm-mini * { animation-play-state: paused !important; }
   .rbm .rbm-mode, .rbm .rbm-qwrap { flex: 0 0 auto; }
   .rbm .rbm-library { padding: 10px 12px 12px !important; gap: 10px !important; }
   .rbm .rbm-col .rbm-list { max-height: 230px; }
+  /* Layar penuh di ponsel: tombol satu baris (transport + volume) dan mode
+     membungkus ke bawah; semuanya ikut tumpukan flex sehingga tidak menimpa. */
   .rbm.full .rbm-controls, .rbm.cinema .rbm-controls {
-    display: flex !important; flex-wrap: wrap; justify-content: center; gap: 6px 10px !important;
-    padding: 46px 12px calc(12px + env(safe-area-inset-bottom, 0px)) !important;
+    display: flex !important; flex-wrap: nowrap !important; justify-content: center !important;
+    gap: 8px !important; padding: 4px 12px calc(12px + env(safe-area-inset-bottom, 0px)) !important;
   }
-  .rbm.full .rbm-transport, .rbm.cinema .rbm-transport { order: 1; flex: 1 0 100%; justify-content: center; }
-  .rbm.full .rbm-vol, .rbm.cinema .rbm-vol { order: 2; flex: 1 1 100%; max-width: none; justify-content: center; }
-  .rbm.full .rbm-progress, .rbm.cinema .rbm-progress { left: 12px; right: 12px; bottom: calc(154px + env(safe-area-inset-bottom, 0px)); }
-  .rbm.full .rbm-modes, .rbm.cinema .rbm-modes {
-    left: 10px; right: 10px; bottom: calc(106px + env(safe-area-inset-bottom, 0px));
-    flex-wrap: nowrap !important; overflow-x: auto; justify-content: flex-start;
-  }
-  .rbm.full .rbm-head, .rbm.cinema .rbm-head { padding: 10px 12px 28px !important; }
+  .rbm.full .rbm-transport, .rbm.cinema .rbm-transport { order: 0; flex: 0 0 auto; justify-content: center; gap: 6px; }
+  .rbm.full .rbm-transport .rbm-btn, .rbm.cinema .rbm-transport .rbm-btn { width: 36px !important; height: 36px !important; min-width: 36px !important; min-height: 36px !important; }
+  .rbm.full .rbm-transport .rbm-btn.main, .rbm.cinema .rbm-transport .rbm-btn.main { width: 46px !important; height: 46px !important; min-width: 46px !important; min-height: 46px !important; }
+  .rbm.full .rbm-vol, .rbm.cinema .rbm-vol { order: 0; flex: 1 1 90px; width: auto; min-width: 0; max-width: 180px; justify-content: center; }
+  .rbm.full .rbm-progress, .rbm.cinema .rbm-progress { margin: 0 12px !important; }
+  .rbm.full .rbm-modes, .rbm.cinema .rbm-modes { padding: 0 10px !important; flex-wrap: wrap !important; overflow: visible !important; }
+  .rbm.full .rbm-head, .rbm.cinema .rbm-head { padding: 8px 12px 26px !important; }
+  .rbm.full .rbm-tools .rbm-ico, .rbm.cinema .rbm-tools .rbm-ico { width: 32px !important; height: 32px !important; }
 }
 
 /* aksesibilitas: kurangi gerakan */

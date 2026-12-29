@@ -830,11 +830,17 @@
     if (RBM.panel) RBM.panel.classList.remove('live-eq', 'beat');
     if (RBM.mini) RBM.mini.classList.remove('live-eq');
   }
+  /* Untuk pengguna yang memilih "kurangi gerakan": gambar satu pola tenang
+     saja supaya kotak visualizer tidak kosong. */
+  function vizStill() {
+    for (var i = 0; i < VIZ.n; i++) VIZ.vals[i] = 0.16 + 0.2 * Math.abs(Math.sin((i + 1) * 0.55 + (VIZ.seed % 7)));
+    vizPaint(window.performance && performance.now ? performance.now() : Date.now());
+  }
   /* Jalankan saat lagu berbunyi; saat dijeda biarkan batang turun dengan
      tenang lalu berhenti sendiri (hemat CPU/baterai). */
   function vizSync() {
     if (!RBM.panel || !RBM.panel.classList.contains('on')) { vizStop(); return; }
-    if (vizReduced()) return;
+    if (vizReduced()) { vizStill(); return; }
     vizStart();
   }
 
