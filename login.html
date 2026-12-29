@@ -220,9 +220,27 @@ html[data-theme=dark] .auth-step::before{color:#04182a}
   .auth-card{border-radius:21px;padding:20px 17px}
   .auth-btn{min-height:48px}
 }
+/* ===== Sentuhan visual ringan v42 (gradasi tipis, tanpa blur) ===== */
+html[data-theme=dark] body{
+  background-image:radial-gradient(760px 420px at 12% -10%,rgba(61,142,240,.20),transparent 65%),radial-gradient(640px 380px at 92% 6%,rgba(75,211,161,.10),transparent 62%),linear-gradient(180deg,#081322 0%,#050b14 48%,#03070d 100%);
+}
+html[data-theme=light] body{
+  background-image:radial-gradient(760px 420px at 12% -10%,rgba(23,105,196,.12),transparent 65%),radial-gradient(640px 380px at 92% 6%,rgba(10,107,78,.08),transparent 62%),linear-gradient(180deg,#f2f8fe 0%,#e3eef9 100%);
+}
+.brand-pills{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.brand-pills span{display:inline-flex;align-items:center;gap:4px;font-size:.68rem;font-weight:700;padding:4px 9px;border-radius:999px;background:var(--card);border:1px solid var(--line);color:var(--mut)}
+.brand-logo{background:linear-gradient(145deg,var(--accent),var(--accent2))!important;box-shadow:0 10px 24px -14px var(--accent)}
+.auth-card{background-image:linear-gradient(180deg,color-mix(in srgb,var(--accent) 8%,transparent),transparent 140px)}
+.auth-guide{background-image:linear-gradient(180deg,color-mix(in srgb,var(--accent) 5%,transparent),transparent 120px)}
+html[data-theme] .auth-btn:not(.alt):not(.ghost){background:linear-gradient(180deg,color-mix(in srgb,var(--accent) 86%,#fff),var(--accent))!important;box-shadow:0 10px 22px -14px var(--accent)}
+html[data-theme] .auth-btn:not(.alt):not(.ghost):hover{background:linear-gradient(180deg,var(--accent),var(--accent2))!important}
+.auth-step{transition:border-color .16s ease,transform .16s ease}
+.auth-step:hover{transform:translateY(-1px)}
 @media(prefers-reduced-motion:reduce){
   .auth-spin{animation:none}
   .auth-btn{transition:none}
+  .auth-step{transition:none}
+  .auth-step:hover{transform:none}
 }
 </style>
 </head>
@@ -233,6 +251,7 @@ html[data-theme=dark] .auth-step::before{color:#04182a}
     <div>
       <b>Ruang Belajar</b>
       <small>Pelajaran · Bahasa · Trading</small>
+      <div class="brand-pills"><span>📚 Latihan &amp; Tryout</span><span>💬 Tutor AI</span><span>🌍 Data global resmi</span><span>♪ Musik belajar</span></div>
     </div>
   </header>
 
@@ -256,6 +275,7 @@ html[data-theme=dark] .auth-step::before{color:#04182a}
       <summary>Panduan lengkap (tab, musik, progres, privasi)</summary>
       <div class="auth-faq">
         <p><b>Beranda</b> menampilkan streak, XP, akurasi, kalender, dan peringkat. <b>Belajar</b> berisi Panduan, Latihan, Tryout, Tutor, Buat Soal, dan Bank Soal. <b>Bahasa</b> untuk Inggris &amp; Jepang. <b>Trading</b> berisi Analisis News (NFP, CPI, PPI, FOMC), Strategi Alchemist, dan Tutor (edukasi, bukan saran finansial).</p>
+        <p><b>Tutor</b> menjawab untuk semua mapel (SD–SMK, TKA/UTBK, Psikologi, Sosiologi, Trading). Jawabannya mencari sumber tepercaya dan data global resmi (profil negara, indikator Bank Dunia), lalu diperiksa silang; penjelasannya bertahap: inti jawaban, istilah sulit, langkah, contoh, dan kesalahan umum.</p>
         <p><b>Kunci jawaban</b> disembunyikan saat membuat soal agar tidak terlihat lebih dulu; kunci dan pembahasan muncul saat latihan setelah kamu menjawab.</p>
         <p><b>Musik:</b> tombol ♪ membuka pemutar yang menutupi tab lain supaya fokus. Tekan — untuk mengecilkan jadi bilah mini, dan 🔁 agar lagu berjalan terus.</p>
         <p><b>Progres:</b> XP dari jawaban benar, streak dihitung per hari latihan, akurasi = benar ÷ total. Target 10–20 soal sehari lebih efektif daripada 100 soal sekali.</p>

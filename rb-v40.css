@@ -1199,3 +1199,40 @@ html.rbm-bg .rbm-mini * { animation-play-state: paused !important; }
   .rbm.beat .rbm-btn.main { transform: none; }
   .rbm .rbm-bars i { animation: none !important; transform: scaleY(.4); }
 }
+
+/* ==========================================================================
+   POLES v42 — sentuhan visual ringan untuk semua layar (tanpa blur / gambar
+   berat). Semua efek hanya gradasi tipis dan bayangan halus supaya tetap
+   ringan di ponsel dan laptop berspesifikasi rendah.
+   ========================================================================== */
+.card, .rb-hero, .rb-hero-alch, .lb-hero, .radar-hero, .v21-hero {
+  background-image: linear-gradient(180deg, color-mix(in srgb, var(--accent) 7%, transparent), transparent 130px) !important;
+}
+.rb-hero, .v21-hero {
+  background-image: radial-gradient(520px 220px at 100% -30%, color-mix(in srgb, var(--accent) 20%, transparent), transparent 70%), linear-gradient(180deg, color-mix(in srgb, var(--accent) 8%, transparent), transparent 160px) !important;
+}
+html[data-theme] .btn:not(.alt):not(.red):not(:disabled), html[data-theme] button.btn:not(.alt):not(.red):not(:disabled) {
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, .16), rgba(255, 255, 255, 0) 62%) !important;
+  box-shadow: 0 8px 18px -12px var(--accent) !important;
+}
+html[data-theme] .btn:not(.alt):not(.red):not(:disabled):hover, html[data-theme] button.btn:not(.alt):not(.red):not(:disabled):hover {
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, .10), rgba(255, 255, 255, 0) 62%) !important;
+}
+html[data-theme] .tabs button.on, html[data-theme] .stabs button.on {
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, .16), rgba(255, 255, 255, 0) 70%) !important;
+  box-shadow: 0 6px 16px -10px var(--accent) !important;
+}
+.msg.assistant {
+  border-left: 3px solid var(--accent) !important;
+  background-image: linear-gradient(180deg, color-mix(in srgb, var(--accent) 6%, transparent), transparent 90px) !important;
+}
+.hero-ico, .rb-lock-ic {
+  background-image: linear-gradient(145deg, var(--accent-soft), transparent) !important;
+  box-shadow: 0 10px 22px -16px var(--accent);
+}
+.chip { transition: border-color .15s ease, background .15s ease; }
+.chip:hover { border-color: var(--line2); }
+.rb-card-head h3 { display: inline-flex; align-items: center; gap: 6px; }
+@media (prefers-reduced-motion: reduce) {
+  .chip { transition: none; }
+}

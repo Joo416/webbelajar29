@@ -789,15 +789,36 @@ const RB26_KB = {
 };
 
 function rb26Norm(s) { return String(s || '').toLowerCase().replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim(); }
+/* Materi lokal tiap mapel: pakai RB26_KB bila ada; untuk mapel SMK yang belum
+   punya KB khusus, susun kartu topik dari daftar topik resmi mapel itu
+   (TOPICS) supaya fallback lokal tidak menampilkan topik mapel lain. */
+function rb26TopicList(mapel) {
+  const kb = RB26_KB[mapel];
+  if (kb) return kb;
+  const rawTp = (typeof TOPICS !== 'undefined' && TOPICS) ? TOPICS[mapel] : null;
+  /* TOPICS mapel sekolah berbentuk {SD:[], SMP:[], SMA:[]}; mapel SMK berupa array. */
+  const tp = Array.isArray(rawTp) ? rawTp : (rawTp && typeof rawTp === 'object' ? Object.keys(rawTp).reduce(function (acc, k) { return acc.concat(rawTp[k] || []); }, []) : []);
+  if (tp.length) return tp.map(function (t) {
+    return {
+      k: [t], t: t,
+      d: 'Topik inti ' + mapel + ': ' + t + '. Pelajari definisinya, ciri atau komponen pentingnya, lalu contoh penerapannya.',
+      s: ['Tulis definisi ' + t + ' dengan bahasamu sendiri.', 'Sebutkan ciri, komponen, atau langkah penting yang terkait.', 'Beri satu contoh nyata di kehidupan sehari-hari atau dunia kerja.', 'Uji pemahaman dengan satu latihan soal atau jelaskan ulang tanpa melihat catatan.'],
+      ex: 'Contoh: terapkan ' + t + ' pada satu kasus sederhana di bidang ' + mapel + '.',
+      tip: 'Buat peta konsep kecil yang menghubungkan ' + t + ' dengan topik lain di ' + mapel + '.'
+    };
+  });
+  return RB26_KB['Umum (Trivia Dunia)'];
+}
 function rb26Topic(mapel, q) {
-  let list = RB26_KB[mapel];
-  if (!list && mapel === 'Trading') list = RB26_KB['Trading'];
-  if (!list) list = RB26_KB['Umum (Trivia Dunia)'];
+  const list = rb26TopicList(mapel);
   const t = ' ' + rb26Norm(q) + ' ';
   let best = null, score = 0;
   list.forEach(function (x) {
     let s = 0;
     x.k.forEach(function (k) { if (t.indexOf(' ' + rb26Norm(k)) >= 0) s += k.length > 5 ? 3 : 2; });
+    /* Cocokkan juga kata penting dari judul topik, supaya pertanyaan singkat
+       (mis. "jelaskan mesin bubut") tetap menemukan topik yang tepat. */
+    rb26Norm(x.t || '').split(' ').forEach(function (w) { if (w.length > 4 && t.indexOf(' ' + w) >= 0) s += 1; });
     if (s > score) { score = s; best = x; }
   });
   return best;
@@ -827,7 +848,7 @@ function rb26LocalAnswer(mapel, question, reason) {
   const out = [];
   if (!q) return 'Tulis pertanyaanmu dulu.';
   if (/^(hi|hai|halo|hello|pagi|siang|malam|assalam|salam)\b/i.test(q) && q.length < 40) {
-    return 'Halo! Aku **Tutor ' + rb26Safe(mapel) + '**. Tanyakan materi yang sedang kamu pelajari, minta contoh soal, atau minta langkah penyelesaiannya. Fokusku hanya pada ' + rb26Safe(mapel) + '.';
+    return 'Halo! Aku **Tutor ' + rb26Safe(mapel) + '**. Tanyakan materi yang sedang kamu pelajari, minta contoh soal, atau minta langkah penyelesaiannya. Fokus utamaku ' + rb26Safe(mapel) + ', tetapi pertanyaan umum yang berkaitan juga boleh.';
   }
   const top = rb26Topic(mapel, q);
   const bank = rb26BankMatch(mapel, q);
@@ -852,13 +873,13 @@ function rb26LocalAnswer(mapel, question, reason) {
   }
   if (!top && !bank) {
     out.push('**Fokus: ' + rb26Safe(mapel) + '**');
-    out.push('Pertanyaanmu belum cocok dengan topik yang ada di materi lokal. Supaya tetap produktif, pakai alur ini:');
+    out.push('Jawaban tutor AI belum bisa diambil, jadi ini panduan singkat dari materi lokal. Pertanyaanmu belum cocok dengan satu topik tertentu. Supaya tetap produktif, pakai alur ini:');
     out.push('1. Tuliskan apa yang sudah diketahui dan apa yang dicari.');
-    out.push('2. Sebutkan rumus/kaidah yang mungkin dipakai.');
+    out.push('2. Sebutkan rumus, kaidah, atau konsep yang mungkin dipakai.');
     out.push('3. Kerjakan satu langkah, lalu periksa ulang.');
-    out.push('4. Bandingkan dengan pembahasan di tab **Tutor**.');
+    out.push('4. Bandingkan dengan pembahasan di tab **Latihan** atau tanyakan lagi saat server aktif.');
     out.push('');
-    out.push('Kamu juga bisa memilih topik cepat: ' + ((RB26_KB[mapel] || RB26_KB['Umum (Trivia Dunia)']).slice(0, 4).map(function (x) { return '**' + x.t + '**'; }).join(', ')) + '.');
+    out.push('Topik yang bisa kamu pelajari sekarang di ' + rb26Safe(mapel) + ': ' + rb26TopicList(mapel).slice(0, 6).map(function (x) { return '**' + x.t + '**'; }).join(', ') + '.');
   }
   if (reason) out.push('\n_Server belum bisa dihubungi (' + String(reason).slice(0, 140) + '). Jawaban ini disusun dari materi Ruang Belajar, bukan dari internet._');
   return out.join('\n');
@@ -1020,17 +1041,18 @@ async function pTutor() {
   const alch = trade ? '<button class="btn alt" style="margin-top:8px" onclick="S.tab=\'alchemist\';home()">📘 Buka materi Strategi Alchemist</button>'
     + '<button class="btn alt" style="margin-top:8px" onclick="S.tab=\'news\';home()">📰 Buka Analisis News (NFP, CPI, PPI, FOMC)</button>' : '';
   $('pane').innerHTML = '<div class="card"><h3>💬 Tutor ' + rb26Safe(S.mapel) + '</h3>'
-    + '<div class="rb-focus"><span class="chip"> Fokus: ' + rb26Safe(S.mapel) + '</span><span class="chip"> Materi + bank soal</span><span class="chip"> Server bila tersedia</span></div>'
+    + '<div class="rb-focus"><span class="chip">🎯 Fokus: ' + rb26Safe(S.mapel) + '</span><span class="chip">📚 Materi + bank soal</span><span class="chip">🌍 Data global resmi</span><span class="chip">🔎 Selalu diperiksa silang</span></div>'
     + '<div class="row">' + lvSel + verSel + '</div>'
     + '<div id="chat" style="margin-top:10px"></div>'
     + '<div class="rb-chatbar"><textarea id="ci" rows="1" spellcheck="true" aria-label="Tulis pertanyaan untuk tutor" placeholder="' + (trade ? 'Tanya konsep trading, sesi, atau strategi...' : 'Tanya materi, minta contoh, atau tempel teks panjang yang ingin dijelaskan...') + '" oninput="rbChatGrow(this)" onkeydown="if(event.key===\'Enter\'&&!event.shiftKey){event.preventDefault();send2()}"></textarea><button class="btn" onclick="send2()">Kirim</button></div>'
     + '<div class="rb-cichint">Enter = kirim · Shift+Enter = baris baru · kolom memanjang ke bawah untuk teks panjang</div>'
     + '<div class="rb-suggest" style="margin-top:8px"><button class="x" type="button" onclick="rb26Quick(\'ringkas\')">✨ Ringkas materi</button><button class="x" type="button" onclick="rb26Quick(\'contoh\')"> Contoh soal</button><button class="x" type="button" onclick="rb26Quick(\'langkah\')">🧭 Langkah penyelesaian</button></div>'
+    + '<details class="rb-accordion" style="margin-top:10px"><summary>🧭 Cara tutor menjawab (biar mudah dipahami)</summary><div class="rb-acc-body"><ol style="margin:6px 0 0;padding-left:18px"><li><b>Inti jawaban</b> langsung di awal.</li><li><b>Istilah sulit</b> dijelaskan dengan bahasa sehari-hari atau analogi.</li><li><b>Langkah</b> diurutkan dengan nomor atau poin.</li><li><b>Contoh nyata</b> dan kesalahan umum yang perlu dihindari.</li><li><b>Ringkasan</b> singkat dan pertanyaan pengecek pemahaman.</li></ol><div class="small mut" style="margin-top:8px">Sumber: situs resmi/pemerintah, ensiklopedia, profil negara &amp; indikator Bank Dunia, dan video penjelas. Angka selalu disertai tahun data dan diperiksa ulang oleh model kedua.</div></div></details>'
     + alch
     + '<button class="btn alt full" style="margin-top:8px" onclick="S.chat[S.mapel]=[];drawChat();if(user)saveChat()">🗑️ Hapus percakapan</button>'
     + '<div class="rb-ai-note">' + (trade
       ? 'Tutor Trading memakai data pasar tervalidasi bila server aktif. Bila server belum dikonfigurasi, tutor menjawab dari materi Alchemist/risiko di aplikasi ini. Edukasi, bukan saran finansial.'
-      : 'Tutor fokus pada ' + rb26Safe(S.mapel) + '. Setiap jawaban mencari sumber tepercaya lebih dulu, memakai data resmi bila ada, lalu diperiksa silang model kedua — tanpa mode cepat. Jika server belum aktif, jawaban disusun dari materi Ruang Belajar dan bank soalmu.')
+      : 'Tutor fokus pada ' + rb26Safe(S.mapel) + '. Setiap jawaban mencari sumber tepercaya lebih dulu, memakai data resmi bila ada (profil negara dari data ISO/UN, indikator resmi Bank Dunia, ensiklopedia, situs pemerintah/lembaga resmi), lalu diperiksa silang model kedua — tanpa mode cepat. Penjelasan disusun bertahap: inti jawaban, istilah sulit, langkah, contoh, dan kesalahan umum. Jika server belum aktif, jawaban disusun dari materi Ruang Belajar dan bank soalmu.')
       + (special ? '<br><br>Pelajaran spesial: tutor memakai kerangka ilmu ' + rb26Safe(S.mapel) + ' yang berlaku umum (bukan kurikulum/jenjang sekolah) dan bisa menjelaskan ' + ((typeof SPECIAL_DEEP !== 'undefined' && SPECIAL_DEEP[S.mapel] || []).length) + ' bidang materi.' : '')
     + '</div></div>';
   if (!S.chat[S.mapel]) {
@@ -1044,7 +1066,7 @@ async function pTutor() {
 }
 function rb26Quick(kind) {
   const mapel = S.mapel;
-  const topics = (RB26_KB[mapel] || RB26_KB['Umum (Trivia Dunia)']).slice(0, 5).map(function (x) { return x.t; });
+  const topics = rb26TopicList(mapel).slice(0, 5).map(function (x) { return x.t; });
   const name = topics[0] || 'materi ini';
   const q = kind === 'contoh' ? 'Buatkan contoh soal dan pembahasan tentang ' + name
     : kind === 'langkah' ? 'Jelaskan langkah penyelesaian ' + name + ' dari awal'
