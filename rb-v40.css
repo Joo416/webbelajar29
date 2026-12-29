@@ -1253,3 +1253,103 @@ html[data-theme] .tabs button.on, html[data-theme] .stabs button.on {
   .stabs button { flex: 1 1 auto !important; }
   .rb-achg { flex-wrap: wrap !important; overflow: visible !important; }
 }
+
+/* ==========================================================================
+   POLES v44 — latar biru beraksen, hemat perangkat kelas bawah, panel musik
+   ========================================================================== */
+/* Latar biru dengan aksen ungu & teal halus; tanpa background-attachment
+   fixed (lebih ringan saat menggulir di ponsel). */
+html[data-theme="dark"] body, body {
+  background-color: #040810 !important;
+  background-image:
+    radial-gradient(920px 520px at 8% -12%, rgba(61, 142, 240, .22), transparent 62%),
+    radial-gradient(760px 480px at 96% -4%, rgba(124, 108, 255, .13), transparent 64%),
+    radial-gradient(820px 520px at 78% 108%, rgba(36, 184, 196, .10), transparent 62%),
+    linear-gradient(180deg, #071527 0%, #050c17 46%, #03070d 100%) !important;
+  background-size: 100% 100% !important;
+  background-repeat: no-repeat !important;
+  background-attachment: scroll !important;
+}
+html[data-theme="light"] body {
+  background-color: #eef5fc !important;
+  background-image:
+    radial-gradient(900px 500px at 8% -12%, rgba(23, 105, 196, .14), transparent 64%),
+    radial-gradient(760px 460px at 96% -4%, rgba(110, 86, 220, .09), transparent 64%),
+    radial-gradient(820px 500px at 78% 108%, rgba(12, 150, 150, .09), transparent 62%),
+    linear-gradient(180deg, #f5faff 0%, #e2edf9 100%) !important;
+  background-size: 100% 100% !important;
+  background-repeat: no-repeat !important;
+  background-attachment: scroll !important;
+}
+#rbAuthSplash {
+  background: radial-gradient(820px 460px at 14% -12%, rgba(61, 142, 240, .24), transparent 64%),
+    radial-gradient(700px 420px at 94% 0%, rgba(124, 108, 255, .14), transparent 62%),
+    linear-gradient(180deg, #081a2f, #03070d) !important;
+}
+
+/* Efek berat (blur kaca, bayangan besar, animasi tanpa henti) dimatikan.
+   Mode hemat aktif otomatis di perangkat kelas bawah lewat kelas .rb-lite. */
+*, *::before, *::after { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+html.rb-lite body {
+  background-image: linear-gradient(180deg, #071322 0%, #03070d 100%) !important;
+}
+html[data-theme="light"].rb-lite body {
+  background-image: linear-gradient(180deg, #f5faff 0%, #e2edf9 100%) !important;
+}
+html.rb-lite *, html.rb-lite *::before, html.rb-lite *::after {
+  animation: none !important; transition: none !important; box-shadow: none !important;
+}
+html.rb-lite .rbm .rbm-3d-aura, html.rb-lite .rbm .rbm-3d-notes, html.rb-lite .rbm .rbm-3d-ring { display: none !important; }
+html.rb-lite .rb-hero:after { display: none !important; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: .001ms !important; animation-iteration-count: 1 !important;
+    transition-duration: .001ms !important; scroll-behavior: auto !important;
+  }
+  .rbm .rbm-3d-aura, .rbm .rbm-3d-notes, .rbm .rbm-3d-ring { display: none !important; }
+}
+
+/* ----- waktu pemutaran: lebih jelas dan rapi ----- */
+.rbm .rbm-times {
+  gap: 8px; padding: 5px 10px; border-radius: 10px;
+  background: var(--field) !important; border: 1px solid var(--line);
+  font-size: .72rem !important; line-height: 1.2; color: var(--mut) !important;
+}
+.rbm .rbm-times #rbm-cur { color: var(--accent) !important; font-weight: 800; }
+.rbm .rbm-times #rbm-cur::after { content: '/'; margin-left: 8px; color: var(--line2); font-weight: 600; }
+.rbm .rbm-times #rbm-dur { color: var(--mut) !important; font-weight: 650; }
+
+/* ----- tombol lompat 5 detik ----- */
+.rbm .rbm-transport .rbm-skip {
+  width: 40px !important; height: 40px !important; min-width: 40px !important; min-height: 40px !important;
+  padding: 0 !important; border-radius: 999px !important;
+  font-size: .62rem !important; font-weight: 800; letter-spacing: -.02em;
+}
+
+/* ----- kualitas video: wadah diperbesar agar YouTube mengizinkan 720p/1080p ----- */
+.rbm.q720 .rbm-frame { height: clamp(230px, 34vh, 430px); }
+.rbm.q1080 .rbm-frame { height: clamp(280px, 46vh, 720px); }
+@container rbmwin (min-width: 980px) {
+  .rbm.q720 .rbm-frame { height: clamp(260px, 38vh, 480px); }
+  .rbm.q1080 .rbm-player-zone {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "stage" "progress" "viz" "ctrl" "modes" "fold";
+  }
+  .rbm.q1080 .rbm-3d { display: none !important; }
+  .rbm.q1080 .rbm-frame { height: clamp(320px, 48vh, 720px); }
+  .rbm.q1080 .rbm-fold { justify-self: end; }
+}
+@media (max-width: 720px) {
+  .rbm.q720 .rbm-frame { height: clamp(200px, 30vh, 300px) !important; }
+  .rbm.q1080 .rbm-frame { height: clamp(220px, 34vh, 340px) !important; }
+}
+@media (max-width: 600px) {
+  .rbm .rbm-transport { gap: 6px; }
+  .rbm .rbm-transport .rbm-skip { width: 38px !important; height: 38px !important; min-width: 38px !important; min-height: 38px !important; }
+  .rbm .rbm-times { font-size: .68rem !important; padding: 4px 9px; }
+}
+
+/* Panel lebih rapi di layar lebar: jarak konsisten, kepala tidak ramai */
+.rbm .rbm-modes { row-gap: 6px !important; }
+.rbm .rbm-col-head h4 { line-height: 1.25; }
+

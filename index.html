@@ -8,6 +8,10 @@
 <script>
 (function(){try{var k='rb_theme_blueblack';var t=localStorage.getItem('rb21_theme');if(!localStorage.getItem(k)){t='dark';localStorage.setItem('rb21_theme','dark');localStorage.setItem(k,'1')}if(t!=='light'&&t!=='dark')t='dark';document.documentElement.setAttribute('data-theme',t);var m=document.getElementById('v22tc');if(m)m.setAttribute('content',t==='light'?'#eef5fc':'#040810')}catch(e){}})();
 </script>
+<script>
+/* Perangkat kelas bawah (RAM/inti sedikit, mode hemat data) memakai tampilan ringan: animasi dan efek berat dimatikan. Paksa mati/nyala lewat ?lite=0 atau ?lite=1. */
+(function(){try{var q=new URLSearchParams(location.search).get('lite');var c=navigator.hardwareConcurrency||8,mem=navigator.deviceMemory||8,sv=navigator.connection&&navigator.connection.saveData;var lite=q==='1'||(q!=='0'&&(!!sv||c<=4||mem<=4));if(lite)document.documentElement.classList.add('rb-lite')}catch(e){}})();
+</script>
 <!-- ✏️ [TEKS BISA DIUBAH] Judul tab browser (nama web) — ganti tulisan di antara <title> dan </title> -->
 <title>📖 Ruang Belajar</title>
 <style>
@@ -116,7 +120,7 @@ html[data-theme=light] .theme-btn{background:#ffffff}
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
 <style id="rbAuthSplit">
 #rbAuthSplash{position:fixed;inset:0;z-index:500;display:grid;place-items:center;padding:24px;
-  background:radial-gradient(820px 460px at 16% -12%,rgba(61,142,240,.18),transparent 64%),radial-gradient(700px 420px at 96% 4%,rgba(47,127,224,.13),transparent 62%),linear-gradient(180deg,#081322,#03070d)}
+  background:radial-gradient(820px 460px at 14% -12%,rgba(61,142,240,.24),transparent 64%),radial-gradient(700px 420px at 94% 0%,rgba(124,108,255,.14),transparent 62%),linear-gradient(180deg,#081a2f,#03070d)}
 #rbAuthSplash[hidden]{display:none}
 .rb-auth-splash-in{display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center;max-width:340px}
 .rb-auth-splash-logo{width:58px;height:58px;border-radius:19px;display:grid;place-items:center;font-size:1.5rem;
@@ -2382,7 +2386,7 @@ h3{font-weight:600}
 input,select,textarea{background:var(--field)}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 @media(min-width:900px){
-.topbar{position:sticky;top:10px;z-index:71;background:var(--nav);backdrop-filter:blur(16px);border:1px solid var(--line);border-radius:20px;padding:12px 16px;box-shadow:var(--shadow)}
+.topbar{position:sticky;top:10px;z-index:71;background:var(--nav);border:1px solid var(--line);border-radius:20px;padding:12px 16px;box-shadow:var(--shadow)}
 }
 @media(max-width:640px){
 .wrap{padding:16px 14px calc(112px + env(safe-area-inset-bottom))}
@@ -2405,7 +2409,7 @@ input,select,textarea{background:var(--field)}
 <script src="bahasa-jp-grammar.js?v=20261121a"></script>
 <script src="bahasa.js?v=20261223a"></script>
 <script src="rb-math.js?v=20261201c"></script>
-<script src="rb-core.js?v=20261229d"></script>
+<script src="rb-core.js?v=20261230a"></script>
 <script src="rb-content.js?v=20261223a"></script>
 <script src="rb-ui.js?v=20261223a"></script>
 <script src="rb-alch.js?v=20261220a"></script>
@@ -2413,13 +2417,13 @@ input,select,textarea{background:var(--field)}
 <script src="rb-news.js?v=20261223a"></script>
 <script src="rb-admin.js?v=20261130f"></script>
 <script src="rb-fav.js?v=20261223a"></script>
-<script src="rb-music.js?v=20261229b"></script>
+<script src="rb-music.js?v=20261230a"></script>
 <script src="rb-home-insight.js?v=20261201c"></script>
 <script src="rb-focus.js?v=20261201c"></script>
 <script src="rb-learn-eval.js?v=20261201a"></script>
 <link rel="stylesheet" href="rb-v35.css?v=20261223a">
 <link rel="stylesheet" href="rb-v36.css?v=20261223a">
 <link rel="stylesheet" href="rb-focus.css?v=20261201c">
-<link rel="stylesheet" href="rb-v40.css?v=20261229d">
+<link rel="stylesheet" href="rb-v40.css?v=20261230a">
 </body>
 </html>
