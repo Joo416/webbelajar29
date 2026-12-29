@@ -583,7 +583,7 @@ function alSessionHtml() {
     + ALCH_SESSIONS.map(function (s) { return '<tr><td><b>' + rb26Safe(s[0]) + '</b></td><td>' + rb26Safe(s[1]) + '</td><td>' + rb26Safe(s[2]) + '</td></tr>'; }).join('')
     + '</tbody></table></div>'
     + '<div class="rb-callout" style="margin-top:12px"><b>Alur harian Alchemist:</b> sesi Asia membentuk range → London menyapu salah satu sisi → cari MSS M15 → entry di POI → target sisi berlawanan range atau level HTF berikutnya.</div>'
-    + '<div class="rb-callout warn"><b>Hindari:</b> 15 menit sebelum dan sesudah rilis data besar (NFP, CPI, FOMC). Spread melebar dan stop bisa tersentuh sebelum arah terbentuk. Cek kalender di tab  News Analisis.</div>'
+    + '<div class="rb-callout warn"><b>Hindari:</b> 15 menit sebelum dan sesudah rilis data besar (NFP, CPI, FOMC). Spread melebar dan stop bisa tersentuh sebelum arah terbentuk. Cek kalender ekonomi resmi (mis. BLS, Federal Reserve, Forex Factory) sebelum entry.</div>'
     + '<div class="rb-card-head" style="margin-top:6px"><h3 style="font-size:.94rem">🕒 Jam dunia</h3><button class="x" onclick="pKalender()">Buka kalender ›</button></div>'
     + '<div class="rb-note">Sesi di atas memakai WIB (UTC+7). Saat DST (musim panas), London/New York bergeser 1 jam lebih awal.</div>'
     + '</div>';

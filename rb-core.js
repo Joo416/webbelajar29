@@ -342,8 +342,8 @@ function homeBase() {
   }
   if (S.sec === 'trading') {
     S.mapel = 'Trading';
-    if (['alchemist', 'news', 'tutor'].indexOf(S.tab) < 0) S.tab = 'alchemist';
-    const T = [['alchemist', '🧪 Strategi Alchemist'], ['news', '📰 Analisis News'], ['tutor', '💬 Tutor']];
+    if (['alchemist', 'tutor'].indexOf(S.tab) < 0) S.tab = 'alchemist';
+    const T = [['alchemist', '🧪 Strategi Alchemist'], ['tutor', '💬 Tutor']];
     $('app').innerHTML = '<div class="stabs">' + T.map(function (x) {
       return '<button class="' + (S.tab === x[0] ? 'on' : '') + '" onclick="S.tab=\'' + x[0] + '\';home()">' + x[1] + '</button>';
     }).join('') + '</div><div id="pane"></div>';
@@ -366,8 +366,7 @@ function pane() {
     beranda: pBeranda, papan: pPapan, kalender: pKalender, panduan: pPanduan,
     latihan: pLatihan, tryout: pTryout, tutor: pTutor,
     buat: pBuat, bank: pBank,
-    alchemist: (typeof pAlchemist === 'function' ? pAlchemist : pLatihan),
-    news: (typeof pNewsAnalisis === 'function' ? pNewsAnalisis : (typeof pAlchemist === 'function' ? pAlchemist : pLatihan))
+    alchemist: (typeof pAlchemist === 'function' ? pAlchemist : pLatihan)
   };
   const f = map[S.tab];
   if (f) return f();
@@ -592,7 +591,7 @@ function pPanduan() {
     + '<div class="card"><div class="rb-card-head"><h3>Alur 7 langkah lengkap</h3><span class="rb-pill">dari nol</span></div>'
       + '<div class="rb-flow">'
         + step(1, 'Masuk dengan akun Google', '<div class="small mut">Halaman masuk memakai akun yang sudah diizinkan admin. Setelah masuk kamu dibawa ke Beranda. Bila akun masih menunggu, tekan <b>Cek lagi</b> atau hubungi admin.</div>')
-        + step(2, 'Kenali bagian utama', '<div class="small mut"><b>Beranda</b> = progres, streak, kalender, peringkat. <b>Belajar</b> = panduan, latihan, tryout, tutor, buat soal, bank soal. <b>Trading</b> = alchemist, analisis news (NFP, CPI, PPI, FOMC), tutor. Ada <b>Bahasa</b> untuk Inggris &amp; Jepang dan tombol <b>♪</b> untuk musik.</div>')
+        + step(2, 'Kenali bagian utama', '<div class="small mut"><b>Beranda</b> = progres, streak, kalender, peringkat. <b>Belajar</b> = panduan, latihan, tryout, tutor, buat soal, bank soal. <b>Trading</b> = strategi Alchemist dan tutor. Ada <b>Bahasa</b> untuk Inggris &amp; Jepang dan tombol <b>♪</b> untuk musik.</div>')
         + step(3, 'Pilih pelajaran dan tingkat', '<div class="small mut">Tingkat menentukan kesulitan dan cakupan materi: SD 1–6, SMP 7–9, SMA 10–12, SMK, TKA, UTBK, SNBP, sampai tingkat universitas. Untuk Psikologi dan Sosiologi, materi mengikuti ilmu itu sendiri dan kehidupan sehari-hari, bukan kurikulum sekolah.</div>')
         + step(4, 'Buat atau pilih soal', '<div class="small mut">Bank soal kosong? Buat dulu di <b>Buat Soal</b>. Sudah ada soal? Langsung ke <b>Latihan</b>. Kurikulum Indonesia (SD sampai SNBP dan universitas) dipakai saat membuat soal, jadi tidak ada tab kurikulum terpisah.</div>')
         + step(5, 'Kerjakan latihan atau tryout', '<div class="small mut"><b>Latihan</b> bebas waktu dengan pembahasan setelah menjawab. <b>Tryout</b> memakai timer seperti ujian; jawaban dikumpulkan otomatis saat waktu habis. Kamu bisa menandai soal ragu.</div>')
@@ -1043,8 +1042,7 @@ async function pTutor() {
   /* Pelajaran spesial memakai kerangka ilmu, bukan jenjang sekolah: pilihan
      tingkat (SD/SMP/SMA) tidak relevan dan server mengabaikannya. */
   const lvSel = (trade || special) ? '' : '<div><label>Tingkat penjelasan</label><select onchange="tlvSet18(this.value)">' + (typeof LV18 !== 'undefined' ? LV18 : ['SD', 'SMP', 'SMA', 'TKA / UTBK', 'Umum']).map(function (x) { return '<option ' + (x === lv ? 'selected' : '') + '>' + rb26Safe(x) + '</option>'; }).join('') + '</select></div>';
-  const alch = trade ? '<button class="btn alt" style="margin-top:8px" onclick="S.tab=\'alchemist\';home()">📘 Buka materi Strategi Alchemist</button>'
-    + '<button class="btn alt" style="margin-top:8px" onclick="S.tab=\'news\';home()">📰 Buka Analisis News (NFP, CPI, PPI, FOMC)</button>' : '';
+  const alch = trade ? '<button class="btn alt" style="margin-top:8px" onclick="S.tab=\'alchemist\';home()">📘 Buka materi Strategi Alchemist</button>' : '';
   $('pane').innerHTML = '<div class="card"><h3>💬 Tutor ' + rb26Safe(S.mapel) + '</h3>'
     + '<div class="rb-focus"><span class="chip">🎯 Fokus: ' + rb26Safe(S.mapel) + '</span><span class="chip">🧠 Analisis mendalam</span><span class="chip">📚 Materi + bank soal</span><span class="chip">🌍 Data global resmi</span><span class="chip">🔎 Selalu diperiksa silang</span></div>'
     + '<div class="row rb-tutor-opts">' + lvSel + verSel + '</div>'
@@ -1052,14 +1050,10 @@ async function pTutor() {
     + '<div class="rb-chatbar"><textarea id="ci" rows="1" spellcheck="true" aria-label="Tulis pertanyaan untuk tutor" placeholder="' + (trade ? 'Tanya konsep trading, sesi, atau strategi...' : 'Tanya materi atau tempel teks yang ingin dijelaskan...') + '" oninput="rbChatGrow(this)" onkeydown="if(event.key===\'Enter\'&&!event.shiftKey){event.preventDefault();send2()}"></textarea><button class="btn" onclick="send2()">Kirim</button></div>'
     + '<div class="rb-cichint">Enter = kirim · Shift+Enter = baris baru · kolom memanjang ke bawah untuk teks panjang</div>'
     + '<div class="rb-suggest" style="margin-top:8px"><button class="x" type="button" onclick="rb26Quick(\'ringkas\')">✨ Ringkas materi</button><button class="x" type="button" onclick="rb26Quick(\'contoh\')"> Contoh soal</button><button class="x" type="button" onclick="rb26Quick(\'langkah\')">🧭 Langkah penyelesaian</button></div>'
-    + '<details class="rb-accordion" style="margin-top:10px"><summary>🧭 Cara tutor menjawab (analisis mendalam &amp; mudah dipahami)</summary><div class="rb-acc-body"><ol style="margin:6px 0 0;padding-left:18px"><li><b>Jawaban singkat</b> langsung di awal, 1–3 kalimat.</li><li><b>Penjelasan mendalam</b> bertahap: sebab-akibat, syarat, batasan, dan istilah sulit dijelaskan dengan bahasa sehari-hari atau analogi.</li><li><b>Langkah</b> diurutkan dengan nomor atau poin.</li><li><b>Contoh nyata / contoh soal</b> beserta pembahasannya dan kesalahan umum yang perlu dihindari.</li><li><b>Ringkasan</b> singkat dan pertanyaan pengecek pemahaman.</li></ol><div class="small mut" style="margin-top:8px">Tutor mencari banyak sumber tepercaya (situs resmi/pemerintah, ensiklopedia, profil negara &amp; indikator Bank Dunia, data terbaru, video penjelas), membandingkan sumber, lalu memeriksa ulang jawabannya dengan model kedua. Angka selalu disertai tahun/tanggal data.</div></div></details>'
+    + '<details class="rb-accordion" style="margin-top:10px"><summary>🧭 Cara tutor menjawab (analisis mendalam &amp; mudah dipahami)</summary><div class="rb-acc-body"><ol style="margin:6px 0 0;padding-left:18px"><li><b>Jawaban singkat</b> langsung di awal, 1–3 kalimat.</li><li><b>Penjelasan mendalam</b> bertahap: sebab-akibat, syarat, batasan, dan istilah sulit dijelaskan dengan bahasa sehari-hari atau analogi.</li><li><b>Langkah</b> diurutkan dengan nomor atau poin.</li><li><b>Contoh nyata / contoh soal</b> beserta pembahasannya dan kesalahan umum yang perlu dihindari.</li><li><b>Ringkasan</b> singkat dan pertanyaan pengecek pemahaman.</li></ol><div class="small mut" style="margin-top:8px">Tutor mencari hingga 20 sumber dari domain berbeda (situs resmi/pemerintah seluruh dunia, lembaga global, ensiklopedia, profil negara &amp; indikator Bank Dunia, data terbaru, video penjelas), membandingkan sumber, lalu memeriksa ulang jawabannya dengan model kedua. Angka selalu disertai tahun/tanggal data.</div></div></details>'
     + alch
     + '<button class="btn alt full" style="margin-top:8px" onclick="S.chat[S.mapel]=[];drawChat();if(user)saveChat()">🗑️ Hapus percakapan</button>'
-    + '<div class="rb-ai-note">' + (trade
-      ? 'Tutor Trading memakai data pasar tervalidasi bila server aktif. Bila server belum dikonfigurasi, tutor menjawab dari materi Alchemist/risiko di aplikasi ini. Edukasi, bukan saran finansial.'
-      : 'Tutor fokus pada ' + rb26Safe(S.mapel) + '. Setiap pertanyaan dianalisis dulu, lalu dicari dari banyak sumber tepercaya dan data terbaru (profil negara dari data ISO/UN, indikator resmi Bank Dunia, ensiklopedia, situs pemerintah/lembaga resmi, video penjelas), dibandingkan antarsumber, lalu diperiksa silang model kedua — tanpa mode cepat. Jawabannya disusun mendalam tetapi mudah dipahami: jawaban singkat, penjelasan bertahap, istilah sulit, contoh atau contoh soal, kesalahan umum, dan ringkasan. Jika server belum aktif, jawaban disusun dari materi Ruang Belajar dan bank soalmu.')
-      + (special ? '<br><br>Pelajaran spesial: tutor memakai kerangka ilmu ' + rb26Safe(S.mapel) + ' yang berlaku umum (bukan kurikulum/jenjang sekolah) dan bisa menjelaskan ' + ((typeof SPECIAL_DEEP !== 'undefined' && SPECIAL_DEEP[S.mapel] || []).length) + ' bidang materi.' : '')
-    + '</div></div>';
+    + '</div>';
   if (!S.chat[S.mapel]) {
     S.chat[S.mapel] = [];
     try {

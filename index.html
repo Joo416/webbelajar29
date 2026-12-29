@@ -1502,7 +1502,7 @@ function metaOf18(j){
   if(!j||j.intent==='off_topic')return null;
   return{c:j.confidence||null,p:j.provider||'',cons:j.consensus||null,v:j.verified?{by:j.verified.by,verdict:j.verified.verdict}:null,
     mk:j.market?{t:new Date(j.market.fetchedAt).toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'}),i:j.market.issues||0}:null,
-    src:(j.sources||[]).slice(0,10).map(s=>({n:s.n,title:String(s.title).slice(0,90),uri:s.uri,official:!!s.official,cited:(j.cited||[]).includes(s.n)}))};
+    src:(j.sources||[]).slice(0,20).map(s=>({n:s.n,title:String(s.title).slice(0,90),uri:s.uri,official:!!s.official,cited:(j.cited||[]).includes(s.n)}))};
 }
 // ✏️ [TEKS BISA DIUBAH] 🤖 Tutor (sekolah & Trading) — fungsi metaHtml18(): tulisan yang tampil di web ada di dalam fungsi ini (di antara tanda > < atau di dalam tanda kutip).
 function metaHtml18(m){
@@ -2409,12 +2409,11 @@ input,select,textarea{background:var(--field)}
 <script src="bahasa-jp-grammar.js?v=20261121a"></script>
 <script src="bahasa.js?v=20261223a"></script>
 <script src="rb-math.js?v=20261201c"></script>
-<script src="rb-core.js?v=20261230a"></script>
-<script src="rb-content.js?v=20261223a"></script>
-<script src="rb-ui.js?v=20261223a"></script>
+<script src="rb-core.js?v=20261230c"></script>
+<script src="rb-content.js?v=20261230c"></script>
+<script src="rb-ui.js?v=20261230c"></script>
 <script src="rb-alch.js?v=20261220a"></script>
 <script src="rb-alch-live.js?v=20261220a"></script>
-<script src="rb-news.js?v=20261223a"></script>
 <script src="rb-admin.js?v=20261130f"></script>
 <script src="rb-fav.js?v=20261223a"></script>
 <script src="rb-music.js?v=20261230b"></script>

@@ -187,8 +187,7 @@ var RB_GUIDE = [
   ['trading', ' Trading & Alchemist',
     '<h3>Tab Trading</h3><ul>'
     + '<li><b>Strategi Alchemist</b> — kurikulum lengkap dari pemula sampai mahir, termasuk kalkulator risiko dan chart live.</li>'
-    + '<li><b>Analisis News</b> — analisis mendalam NFP, CPI, PPI, dan FOMC untuk XAUUSD: data resmi BLS/Federal Reserve, DXY, US02Y, real yield, kalender, checklist, dan riwayat riset.</li>'
-    + '<li><b>Tutor</b> — tanya konsep, model entry, atau manajemen risiko.</li></ul>'
+    + '<li><b>Tutor</b> — tanya konsep, model entry, manajemen risiko, atau kondisi pasar terkini.</li></ul>'
     + '<h3>Urutan belajar Alchemist</h3><ol>'
     + '<li><b>Pemula</b>: Mulai → Dasar pasar → Roadmap → Istilah → Storyline → Level.</li>'
     + '<li><b>Analisa</b>: Top-down → Sesi → Playbook entry → Studi kasus.</li>'

@@ -16,7 +16,6 @@ const CHAT = read('api/chat.js');
 const INDEX = read('index.html');
 const CORE = read('rb-core.js');
 const UI = read('rb-ui.js');
-const NEWS = read('rb-news.js');
 const LOGIN = read('login.html');
 
 const run = (type, data, inter, tech) => E.analyze({
@@ -194,31 +193,15 @@ test('Sumber data & rute server terpasang dan terjaga izin Trading', () => {
   assert.match(CHAT, /federalreserve\.gov\/monetarypolicy\/fomccalendars/);
 });
 
-test('Frontend: tab Trading memuat Analisis News dan modul rb-news', () => {
-  assert.match(CORE, /\['news', '📰 Analisis News'\]/);
-  assert.match(CORE, /\['alchemist', 'news', 'tutor'\]/);
-  assert.match(CORE, /news: \(typeof pNewsAnalisis === 'function'/);
-  assert.match(INDEX, /rb-news\.js\?v=2026/);
-  const a = INDEX.indexOf('rb-alch-live.js');
-  const b = INDEX.indexOf('rb-news.js');
-  assert.ok(a > 0 && b > a, 'rb-news.js dimuat setelah rb-alch-live.js');
-  assert.match(NEWS, /action: 'newsData'/);
-  assert.match(NEWS, /action: 'newsAnalyze'/);
-  assert.match(NEWS, /window\.pNewsAnalisis\s*=/);
-  assert.match(NEWS, /window\.tcall/);
-  assert.match(NEWS, /naPrefill|window\.naPrefill/);
-  assert.match(NEWS, /naSaveHist/);
-  assert.match(NEWS, /NFP/);
-  assert.match(NEWS, /CPI/);
-  assert.match(NEWS, /PPI/);
-  assert.match(NEWS, /FOMC/);
-  assert.match(NEWS, /Liquidity Sweep/);
-  assert.match(NEWS, /CHoCH/);
-  assert.match(NEWS, /BOS/);
-  assert.match(NEWS, /FVG/);
-  assert.match(NEWS, /Order Block/);
-  assert.match(NEWS, /CME FedWatch/);
-  assert.match(NEWS, /Investing\.com/);
-  assert.match(UI, /Analisis News/);
+test('Frontend: tab Trading tidak lagi memuat Analisis News (dihapus total)', () => {
+  assert.doesNotMatch(CORE, /Analisis News/);
+  assert.match(CORE, /\['alchemist', 'tutor'\]\.indexOf\(S\.tab\)/);
+  assert.match(CORE, /const T = \[\['alchemist', '[^']+'\], \['tutor', '[^']+'\]\]/);
+  assert.doesNotMatch(CORE, /pNewsAnalisis/);
+  assert.doesNotMatch(CORE, /S\.tab='news'/);
+  assert.doesNotMatch(INDEX, /rb-news\.js/);
+  assert.equal(fs.existsSync(path.join(ROOT, 'rb-news.js')), false, 'rb-news.js harus sudah dihapus');
+  assert.doesNotMatch(UI, /Analisis News/);
+  assert.doesNotMatch(LOGIN, /Analisis News/);
   assert.doesNotMatch(LOGIN, /news, radar, signal/);
 });
