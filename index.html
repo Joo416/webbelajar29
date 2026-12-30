@@ -352,7 +352,7 @@ function rbGateStart(u){
   })();
 }
 // ✏️ [TEKS BISA DIUBAH] 🔐 Login, akses & izin — fungsi login(): tulisan yang tampil di web ada di dalam fungsi ini (di antara tanda > < atau di dalam tanda kutip).
-async function login(){try{await auth.signInWithPopup(new firebase.auth.GoogleAuthProvider())}catch(e){$('lerr').textContent='Gagal masuk: '+e.message}}
+async function login(){try{await auth.signInWithPopup(new firebase.auth.GoogleAuthProvider())}catch(e){const m='Gagal masuk: '+(e&&e.message||e),el=document.getElementById('lerr');if(el)el.textContent=m;else if(typeof rbGoLogin==='function')rbGoLogin('error',m);else if(typeof v21Toast==='function')v21Toast(m)}}
 /* Sesi Firebase bisa menggantung saat jaringan memblokir auth, membuat splash
    tidak pernah selesai. Batas waktu mengarahkan ke halaman masuk. */
 let rbGateTimer=setTimeout(function(){rbGateTimer=0;if(document.getElementById('rbShell').hidden)rbGoLogin('error','Sesi belum terbaca dalam 15 detik. Periksa koneksi lalu masuk lagi.')},15000);
@@ -1490,14 +1490,7 @@ Object.assign(STARTERS18,{
  'Psikologi Trading':['Bagaimana mengelola emosi saat berita besar rilis?','Cara menyusun jurnal trading yang efektif','Kenapa overtrading terjadi dan cara mencegahnya?']
 });
 // ✏️ [TEKS BISA DIUBAH] 🤖 Tutor (sekolah & Trading) — fungsi tutorCall18(): tulisan yang tampil di web ada di dalam fungsi ini (di antara tanda > < atau di dalam tanda kutip).
-async function tutorCall18(mapel,messages,o){
-  o=o||{};const tk=await user.getIdToken(),ctl=new AbortController(),to=setTimeout(()=>ctl.abort(),95000);let r;
-  const level=S.sec==='trading'?'Umum':(o.level||tutorLevel18());
-  try{r=await fetch('/api/chat',{method:'POST',signal:ctl.signal,headers:{'Content-Type':'application/json',Authorization:'Bearer '+tk},body:JSON.stringify({action:'tutor',mapel,level,mode:o.mode||'chat',verify:o.verify!==false,messages:messages.slice(-12).map(m=>({role:m.role,content:m.content}))})})}
-  catch(e){throw new Error(e.name==='AbortError'?'Server terlalu lama menjawab. Coba lagi.':e.message)}finally{clearTimeout(to)}
-  let j;try{j=await r.json()}catch(e){throw new Error('Server error '+r.status+'. Cek Logs di Vercel.')}
-  if(!r.ok)throw new Error(j.error||'Tutor gagal');return j;
-}
+/* tutorCall18(): implementasi tunggal ada di rb-core.js (dimuat setelah skrip ini). */
 function metaOf18(j){
   if(!j||j.intent==='off_topic')return null;
   return{c:j.confidence||null,p:j.provider||'',cons:j.consensus||null,v:j.verified?{by:j.verified.by,verdict:j.verified.verdict}:null,
@@ -1537,15 +1530,7 @@ async function aiTest19(){
   catch(e){box.innerHTML=`<div class="warn">⚠️ ${esc(e.message)}</div>`}
 }
 // ✏️ [TEKS BISA DIUBAH] 👑 Admin (kelola pengguna, izin, status AI) — fungsi trCard16(): tulisan yang tampil di web ada di dalam fungsi ini (di antara tanda > < atau di dalam tanda kutip).
-function trCard16(){
-  let body;
-  if(AD.trErr)body=`<div class="card"><h3>🛡️ Izin Trading</h3><div class="warn">Koleksi "izin_trading" belum bisa dibaca (${esc(AD.trErr)}). Pasang aturan Firestore terbaru agar izin Trading bisa diberikan dan diminta.</div></div>`;
-  else{
-    const L=Object.values(AD.tr||{}),pend=L.filter(x=>x.status==='menunggu'),okn=L.filter(x=>x.status==='disetujui').length;
-    body=`<div class="card"><h3>🛡️ Izin Trading (${okn} disetujui${pend.length?' • '+pend.length+' menunggu':''})</h3><div class="mut small">Tab Trading hanya untuk admin. Pengguna lain butuh izin dari sini. Perubahan berlaku maksimal 1 menit.</div>${pend.length?pend.map(x=>`<div class="item" style="align-items:center;flex-wrap:wrap;gap:8px"><span><b>${esc(x.email||x.id)}</b><div class="small mut">${esc(x.pesan||'(tanpa pesan)')}</div></span><span style="display:flex;gap:6px"><button class="x" style="background:#1f1f1f;color:var(--b)" data-id="${esc(x.id)}" onclick="adTrade(this,'disetujui')">✅ Setujui</button><button class="x" data-id="${esc(x.id)}" onclick="adTrade(this,'ditolak')">❌ Tolak</button></span></div>`).join(''):'<div class="mut small" style="margin-top:8px">Tidak ada permintaan baru.</div>'}</div>`;
-  }
-  return aiCard19()+body;
-}
+/* trCard16(): implementasi tunggal ada di rb-admin.js (dimuat setelah skrip ini). */
 /* ===== END V19 ===== */
 </script>
 
@@ -1866,7 +1851,7 @@ function v21Fab(){
 const V21_CATS=[['s',' Sekolah'],['t',' TKA'],['u',' Umum']];
 let v21BoardCat='s',v21MiniReq=0,v21PapanReq=0;
 function v21CatLabel(c){const x=V21_CATS.find(v=>v[0]===c);return x?x[1]:'Sekolah'}
-function v21CatButtons(){return '<div class="v21-cats">'+V21_CATS.map(([k,l])=>'<button class="'+(v21BoardCat===k?'on':'')+'" onclick="v21Cat(\''+k+'\')">'+l+'</button>').join('')+'</div>'}
+/* v21CatButtons(): implementasi tunggal ada di rb-core.js (dimuat setelah skrip ini). */
 function v21Cat(c){if(!V21_CATS.some(x=>x[0]===c))return;v21BoardCat=c;if($('v21mini'))v21MiniBoard();if($('v21board'))pPapan()}
 function v21Stat(x,c){x=x||{};return{b:Math.max(0,+x[c+'Benar']||0),s:Math.max(0,+x[c+'Salah']||0),t:Math.max(0,+x[c+'Total']||0)}}
 function v21Acc(st){const t=(st.b||0)+(st.s||0);return t?Math.round((st.b||0)/t*100):0}
@@ -1903,36 +1888,7 @@ async function v21WriteBoard(a,delta){
     return true;
   }catch(e){console.warn('V21 papan:',e.message);return false}
 }
-async function v21BackfillStats(){
-  if(!db||!user)return false;
-  const syncKey='rb21_stats_'+user.uid;
-  try{if(localStorage.getItem(syncKey)==='1')return true}catch(e){}
-  try{
-    const agg={s:{b:0,s:0,t:0},t:{b:0,s:0,t:0},u:{b:0,s:0,t:0}};
-    const hs=await db.collection('hasil').where('uid','==',user.uid).limit(1000).get();
-    hs.docs.forEach(doc=>{
-      const x=doc.data()||{},k=v21Kind(x);if(!agg[k])return;
-      const ok=Math.max(0,Math.round(+x.skor||0)),total=Math.max(0,Math.round(+x.total||0));
-      agg[k].b+=ok;agg[k].s+=Math.max(0,total-ok);agg[k].t+=total;
-    });
-    const ref=db.collection('papan').doc(user.uid);
-    const done=await db.runTransaction(async tx=>{
-      const snap=await tx.get(ref);if(!snap.exists)return false;
-      const cur=snap.data()||{},patch={};
-      ['s','t','u'].forEach(k=>{
-        const b=Math.max(0,+cur[k+'Benar']||0,agg[k].b),s=Math.max(0,+cur[k+'Salah']||0,agg[k].s),t=Math.max(0,+cur[k+'Total']||0,agg[k].t);
-        if(b!==(+cur[k+'Benar']||0))patch[k+'Benar']=b;
-        if(s!==(+cur[k+'Salah']||0))patch[k+'Salah']=s;
-        if(t!==(+cur[k+'Total']||0))patch[k+'Total']=t;
-      });
-      if(Object.keys(patch).length){patch.uid=user.uid;tx.set(ref,patch,{merge:true})}
-      return true;
-    });
-    if(!done)return false;
-    try{localStorage.setItem(syncKey,'1')}catch(e){}
-    return true;
-  }catch(e){console.warn('V21 rekap hasil:',e.message);return false}
-}
+/* v21BackfillStats(): implementasi tunggal ada di rb-core.js (dimuat setelah skrip ini). */
 async function v21BoardList(n,cat){
   if(!db)return null;
   try{
@@ -2018,27 +1974,7 @@ async function startTryout(){
 }
 
 /* ---------- Papan peringkat ---------- */
-async function pPapan(){
-  const req=++v21PapanReq,label=v21CatLabel(v21BoardCat);
-  $('pane').innerHTML='<div class="card"><div class="v21-board-head"><h3>🏆 Peringkat '+label+'</h3><button class="x" onclick="pPapan()">Tutup</button></div>'
-    +'<div class="mut small">Diurutkan dari jumlah jawaban benar. Akun Google yang sudah aktif otomatis masuk peringkat.</div>'
-    +v21CatButtons()
-    +'<div id="v21board" class="mut small" style="margin-top:12px">Memuat...</div></div>'
-    +'<div class="card"><h3>📊 Statistikku</h3><div id="v21mine" class="mut small">Memuat...</div></div>';
-  const a=v21Act(),st=v21Streak(a),t=v21Today(a),days=Object.values(a.days);
-  const sum=days.reduce((s,x)=>s+(x.n||0),0),ok=days.reduce((s,x)=>s+(x.ok||0),0);
-  const mine=$('v21mine');
-  if(mine)mine.innerHTML='<div class="item"><span>🔥 Streak</span><b>'+st+' hari</b></div><div class="item"><span>⚡ XP</span><b>'+a.xp+'</b></div><div class="item"><span>📅 Hari ini</span><b>'+t.n+' / '+v21Target()+' soal</b></div><div class="item"><span>📅 7 hari</span><b>'+v21WeekSum(a)+' soal</b></div><div class="item"><span>✅ Akurasi total</span><b>'+(sum?Math.round(ok/sum*100):0)+'%</b></div>';
-  const all=await v21BoardList(250,v21BoardCat),b=$('v21board');if(req!==v21PapanReq||!b||!b.isConnected)return;
-  if(!all){b.innerHTML='<div class="warn">Belum bisa memuat papan peringkat. Pastikan aturan Firestore terbaru sudah dipasang.</div>';return}
-  const l=all.slice(0,50),me=user&&user.uid,mineRow=all.find(x=>x.uid===me);
-  if(mine&&mineRow){const ms=v21Stat(mineRow,v21BoardCat);mine.insertAdjacentHTML('afterbegin','<div class="item"><span>'+label+'</span><b>✅ '+ms.b+' benar • ❌ '+ms.s+' salah</b></div>')}
-  if(!l.length){b.innerHTML='<div class="mut small">Belum ada peserta.</div>';return}
-  b.innerHTML=l.map((x,i)=>{
-    const s=v21Stat(x,v21BoardCat);
-    return '<div class="v21-rank '+(x.uid===me?'me':'')+'"><span class="v21-pos">'+(i<3?['🥇','🥈','🥉'][i]:i+1)+'</span><div class="v21-nm">'+esc(x.nama||'Siswa')+(x.uid===me?' <i>(kamu)</i>':'')+'<div class="v21-stat">✅ <b>'+s.b+'</b> benar • ❌ <b>'+s.s+'</b> salah • '+v21Acc(s)+'%</div><div class="mut small">🔥 '+(x.streak||0)+' hari • '+(x.minggu||0)+' soal/7 hari</div></div><span class="v21-xp">'+(x.xp||0)+'<div class="mut small">XP</div></span></div>';
-  }).join('');
-}
+/* pPapan(): implementasi tunggal ada di rb-core.js (dimuat setelah skrip ini). */
 
 </script>
 <script>
@@ -2412,7 +2348,7 @@ input,select,textarea{background:var(--field)}
 <script src="rb-core.js?v=20261230d"></script>
 <script src="rb-content.js?v=20261230c"></script>
 <script src="rb-ui.js?v=20261230d"></script>
-<script src="rb-alch.js?v=20261230d"></script>
+<script src="rb-alch.js?v=20261231a"></script>
 <script src="rb-alch-live.js?v=20261220a"></script>
 <script src="rb-admin.js?v=20261130f"></script>
 <script src="rb-fav.js?v=20261223a"></script>

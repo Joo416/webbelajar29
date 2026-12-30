@@ -2197,16 +2197,40 @@ async function mathSolve(sys, msgs, errs, dl) {
   return { text: (rec || a).text, provider: (rec || a).provider, model: (rec || a).model, consensus: 'beda-direkonsiliasi', alt: [fa, fb] };
 }
 /* ---------- VERIFIKASI SILANG: model kedua memeriksa draft terhadap sumber ---------- */
+/* Daftar kandidat klaim angka di DRAFT yang angkanya tidak ditemukan di SUMBER.
+   Dipakai pemeriksa sebagai daftar fokus, bukan sebagai putusan: hitungan
+   turunan dan angka berlabel "ilustrasi" tetap boleh. */
+function numFlags(draft, srcText, cat) {
+  if (cat === 'trading') return [];
+  const src = String(srcText || '').toLowerCase().replace(/\u00a0/g, ' ');
+  if (src.length < 200) return [];
+  const t = String(draft || ''), out = [], seen = new Set();
+  const re = /(?:[<>≤≥]\s*)?\d+(?:[.,]\d+)?(?:\s*[-–]\s*\d+(?:[.,]\d+)?)?\s*(?:%|persen|jam(?:\s*\/\s*\w+)?|menit(?:\s*\/\s*\w+)?|tahun|studi|partisipan|responden)\b|\b(?:d|r|g|OR|RR|N)\s*=\s*[-–]?\d+(?:[.,]\d+)?\b/gi;
+  let m;
+  while ((m = re.exec(t)) && out.length < 12) {
+    const raw = m[0].replace(/\s+/g, ' ').trim(), k = raw.toLowerCase();
+    if (seen.has(k)) continue;
+    const nums = raw.match(/\d+(?:[.,]\d+)?/g) || [];
+    const missing = nums.filter(n => {
+      const alt1 = n.replace(',', '.'), alt2 = n.replace('.', ',');
+      return !src.includes(n) && !src.includes(alt1) && !src.includes(alt2);
+    });
+    if (missing.length) { seen.add(k); out.push(raw); }
+  }
+  return out;
+}
 // ✏️ [TEKS BISA DIUBAH] [PROMPT AI] verifyDraft: Perintah AI pemeriksa fakta (model kedua) untuk jawaban tutor.
 async function verifyDraft(mapel, question, srcText, draft, errs, dl, firstProv, crossTopic, level, lscope) {
   const sys = `Kamu pemeriksa fakta untuk tutor ${mapel}. Periksa DRAFT jawaban terhadap SEMUA SUMBER bernomor (hingga 20 sumber dari domain berbeda, bila ada) dan pengetahuan yang pasti. Cari: fakta/angka/tahun/nama yang salah atau tidak didukung, klaim yang melebihi sumber, rumus atau perhitungan keliru, nomor sumber yang salah, nomor capaian/CP yang tidak tertulis di SUMBER, dan angka denda/sanksi regulasi yang tidak sesuai teks resmi di SUMBER. Periksa juga apakah bahasa, kedalaman, dan cakupan materi sesuai tingkat penjelasan ${level || 'Umum'}${lscope ? ' (' + lscope + ')' : ''}. Penanda pasar [D] [C] [S] [M] [L] [SC] [DX] [R] [Y] adalah data pasar tervalidasi dari sistem, bukan nomor sumber; jangan menganggapnya kesalahan. ${crossTopic ? 'Pertanyaan ini SENGAJA lintas bidang: jawaban ringkas di luar ' + mapel + ' BUKAN pelanggaran selama akurat dan dihubungkan kembali ke ' + mapel + '; jangan menghapus jawaban hanya karena berbeda bidang.' : 'Tandai juga bagian yang benar-benar di luar ' + mapel + ' bila tidak relevan.'} Pilih "fix" SUMBER berlabel ★resmi/data/dokumen kurikulum resmi adalah acuan utama. Angka dari sumber berlabel data (Bank Dunia/PBB/ISO, dengan tahunnya) adalah data resmi terbaru: JANGAN menandai angka yang sama dengan SUMBER sebagai salah karena ingatanmu berbeda, dan jangan mengarang angka pembanding. Untuk soal ujian (TKA/UTBK), periksa bahwa jumlah soal/waktu/bentuk soal per subtes tidak tertukar dengan total kelompok tes. Bila ada minimal satu kesalahan fakta/angka/tahun/klaim tanpa dukungan/rumus/nomor sumber; pilih "ok" hanya bila tidak ada kesalahan berarti (issues harus kosong). Bila "ok", JANGAN menulis ulang draft: isi "final" dengan string kosong dan balas JSON sesingkat mungkin. DILARANG mengarang angka, nama, tahun, atau fakta baru di final; final wajib hanya memakai angka/fakta yang ada di DRAFT atau SUMBER, dan bila sumber kurang, pertahankan angka draft serta tulis keterbatasannya. Keluarkan HANYA JSON: {"verdict":"ok" atau "fix","issues":["..."],"final":"jawaban final lengkap yang sudah dikoreksi (pertahankan gaya, format, dan nomor sumber yang benar); kosongkan bila verdict ok"}.`;
   const exNote = examFrameworkNote(mapel, level, new Date().toISOString(), question);
-  const proofNote = '\nATURAN PEMERIKSAAN TAMBAHAN (WAJIB): (a) bila SUMBER berlabel data memuat indikator yang ditanyakan, DRAFT harus memakai angka+tahun dari sumber data itu sebagai angka utama; bila memakai angka lain yang lebih lama/berbeda sebagai angka utama, tandai fix; (b) setiap angka, ambang batas, persentase, bulan rilis data, tahun laporan vs tahun studi, dan arah kebijakan bank sentral harus cocok dengan SUMBER; klaim yang tidak tertulis persis di SUMBER harus dihapus atau diganti dengan kalimat yang didukung SUMBER; (c) bila SUMBER bernomor tersedia tetapi DRAFT tidak mengutip satu nomor pun, tandai fix dan tambahkan kutipan [n] yang benar; (d) pada final, perbaiki SEMUA issues sekaligus dan jangan biarkan klaim yang kamu tandai salah tetap ada; (e) bila contoh soal hitungan salah dan sulit diperbaiki, hapus perhitungannya dan ganti dengan contoh kualitatif yang benar.';
+  const proofNote = '\nATURAN PEMERIKSAAN TAMBAHAN (WAJIB): (a) bila SUMBER berlabel data memuat indikator yang ditanyakan, DRAFT harus memakai angka+tahun dari sumber data itu sebagai angka utama; bila memakai angka lain yang lebih lama/berbeda sebagai angka utama, tandai fix; (b) setiap angka, ambang batas, persentase, bulan rilis data, tahun laporan vs tahun studi, dan arah kebijakan bank sentral harus cocok dengan SUMBER; klaim yang tidak tertulis persis di SUMBER harus dihapus atau diganti dengan kalimat yang didukung SUMBER; (c) bila SUMBER bernomor tersedia tetapi DRAFT tidak mengutip satu nomor pun, tandai fix dan tambahkan kutipan [n] yang benar; (d) pada final, perbaiki SEMUA issues sekaligus dan jangan biarkan klaim yang kamu tandai salah tetap ada; (e) bila contoh soal hitungan salah dan sulit diperbaiki, hapus perhitungannya dan ganti dengan contoh kualitatif yang benar; (f) pisahkan tahun terbit laporan dari tahun studi: bila SUMBER hanya menyebut laporan tahun X yang merangkum studi tahun lebih awal, JANGAN menulis "meta-analisis X" atau "studi X"; tulis "laporan X" (mis. "laporan 2024 yang merangkum studi 2022"), atau sebut studi tanpa tahun bila tahunnya tidak tertulis; (g) angka contoh, skenario, atau ambang yang tidak ada di SUMBER boleh dipakai HANYA bila ditandai kata "ilustrasi" dan tidak diberi nomor sitasi [n]; bila tidak, hapus angka itu atau ganti kalimat kualitatif.';
+  const nf = numFlags(draft, srcText, (TUT[mapel] || {}).cat);
   const vSys = sys + (exNote ? '\nACUAN STRUKTUR UJIAN (wajib diperiksa; tandai fix bila draft melanggar):' + exNote : '') + proofNote;
   const first = String(firstProv || '').split('+')[0];
   /* Bila jawaban utama dari Groq, pemeriksa memakai model Groq lain (20b) agar
      tetap model kedua dan cepat; Gemini yang sedang penuh tidak menahan waktu. */
-  const vMsg = [{ role: 'user', content: `PERTANYAAN: ${question}\n\nSUMBER:\n${srcText || '(tidak ada)'}\n\nDRAFT:\n${draft}` }];
+  const nfNote = nf.length ? '\n\nANGKA DI DRAFT YANG TIDAK DITEMUKAN DI SUMBER (kandidat; periksa satu per satu — kecuali bagian dari perhitungan turunan atau yang sudah ditandai "ilustrasi"): ' + nf.join('; ') : '';
+  const vMsg = [{ role: 'user', content: `PERTANYAAN: ${question}\n\nSUMBER:\n${srcText || '(tidak ada)'}${nfNote}\n\nDRAFT:\n${draft}` }];
   const vBase = { temp: 0, json: 'object', smart: false, field: 'verify' };
   /* Utamakan model Groq berbeda (20b) bila jawaban utama dari Groq; bila satu
      model sedang kena batas, coba sekali lagi dengan model Groq utama. */
@@ -2873,5 +2897,5 @@ module.exports = async (req, res) => {
 module.exports.fuseEvidence = fuseEvidence;
 module.exports.normNum = normNum;
 /* Seam pengujian jalur penuh; tidak dipakai oleh routing produksi. */
-module.exports.__test = { TUT, clipSmart, fitPrompt, modelPower, orderModels, mScore, tutorHandler, llm, availProv, fieldOrder, keysOf, PROV_ORDER, doSearch, searchAll, tutorSystem, verifyDraft, authorize, accessCache, tradeCache, newsDataCached, realYields, newsMarket, fedNewsDocs, parseSEPText, newsAnalyzeHandler, countriesAll, countryEvidence, worldEvidence, countryQuiz, gatherEvidence, guessCountries, heurAnalyze, resetProviderState: () => { cool.clear(); provDown.clear(); badModels.clear(); discCache.clear(); accessCache.clear(); tradeCache.clear(); memo.clear(); wbCache.clear(); } };
+module.exports.__test = { TUT, clipSmart, fitPrompt, modelPower, orderModels, mScore, tutorHandler, llm, availProv, fieldOrder, keysOf, PROV_ORDER, doSearch, searchAll, tutorSystem, verifyDraft, numFlags, authorize, accessCache, tradeCache, newsDataCached, realYields, newsMarket, fedNewsDocs, parseSEPText, newsAnalyzeHandler, countriesAll, countryEvidence, worldEvidence, countryQuiz, gatherEvidence, guessCountries, heurAnalyze, resetProviderState: () => { cool.clear(); provDown.clear(); badModels.clear(); discCache.clear(); accessCache.clear(); tradeCache.clear(); memo.clear(); wbCache.clear(); } };
 
