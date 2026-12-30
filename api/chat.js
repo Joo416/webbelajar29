@@ -59,6 +59,10 @@ async function rotate(name, keys, fn, errs, deadline, scope = '') {
 /* ---------- SUMBER TERPERCAYA ---------- */
 const AUTH = /(\.go\.id|\.gov(\.|$)|\.edu|\.ac\.id|\.sch\.id|\.mil|wikipedia\.org|britannica\.com|who\.int|un\.org|worldbank\.org|imf\.org|bis\.org|oecd\.org|federalreserve\.gov|ecb\.europa\.eu|investopedia\.com|babypips\.com|cmegroup\.com|gold\.org|lbma\.org\.uk|khanacademy\.org|nasa\.gov|nature\.com|cambridge\.org|britishcouncil\.org|oxfordlearnersdictionaries\.com|merriam-webster\.com|ets\.org|bbc\.co\.uk|kbbi|ourworldindata\.org|openstax\.org|ocw\.mit\.edu|nih\.gov|noaa\.gov|usgs\.gov|esa\.int|cern\.ch|unesco\.org|fao\.org|unicef\.org|science\.org|nationalgeographic\.com|smithsonianmag\.com|mathworld\.wolfram\.com|bps\.go\.id|data\.worldbank\.org|restcountries\.com|snpmb\.id|kemdikbud|kemendikdasmen|developer\.mozilla\.org|w3\.org|learn\.microsoft\.com|cisco\.com|netacad\.com|ietf\.org|ieee\.org|iso\.org|iec\.ch|ifrs\.org|imo\.org|unwto\.org|iea\.org|irena\.org|owasp\.org|python\.org|redhat\.com|kernel\.org|git-scm\.com|docs\.oracle\.com|mikrotik\.com|mkri\.id|iaiglobal\.or\.id|idai\.or\.id|ppni\.or\.id|nhs\.uk|mayoclinic\.org|cgiar\.org|asme\.org|ons\.gov\.uk|eurostat\.ec\.europa\.eu|ec\.europa\.eu|eur-lex\.europa\.eu|destatis\.de|insee\.fr|istat\.it|stat\.go\.jp|abs\.gov\.au|statcan\.gc\.ca|bea\.gov|census\.gov|dol\.gov|ilostat\.org|wto\.org|itu\.int|unep\.org|ipcc\.ch|wmo\.int|iaea\.org|unhcr\.org|wfp\.org|ilo\.org|undp\.org)/i;
 const isAuth = u => AUTH.test(host(u));
+/* Domain resmi pendidikan Indonesia untuk dokumen kurikulum/kisi-kisi. */
+const isOfficialEdu = u => /(^|\.)(kemendikdasmen\.go\.id|kemdikbud\.go\.id|snpmb\.id)$/i.test(host(u) || '');
+/* ★resmi hanya untuk pemerintah/lembaga resmi, bukan situs universitas/sekolah. */
+const isResmi = u => isAuth(u) && !/(^|\.)(ac|sch)\.id$|\.edu$/i.test(host(u) || '');
 const SITES = {
   sekolah: ['go.id', 'ac.id', 'sch.id', 'edu', 'gov', 'kemendikdasmen.go.id', 'kemdikbud.go.id', 'bskap.kemendikdasmen.go.id', 'bps.go.id', 'kemenkeu.go.id', 'bi.go.id', 'wikipedia.org', 'britannica.com', 'khanacademy.org', 'who.int', 'un.org', 'unesco.org', 'oecd.org', 'nasa.gov', 'nature.com'],
   inggris: ['britishcouncil.org', 'cambridge.org', 'oxfordlearnersdictionaries.com', 'merriam-webster.com', 'ets.org', 'bbc.co.uk', 'wikipedia.org', 'britannica.com', 'edu'],
@@ -1782,7 +1786,7 @@ const countriesRefresh = () => { memo.delete('rc_all'); return countriesAll(); }
 const WB_IND = [
   ['SP.POP.TOTL', 'penduduk', ''], ['NY.GDP.MKTP.CD', 'PDB (US$ berjalan)', ' US$'],
   ['NY.GDP.PCAP.CD', 'PDB per kapita', ' US$'], ['NY.GDP.MKTP.KD.ZG', 'pertumbuhan PDB', '%'],
-  ['SP.DYN.LE00.IN', 'harapan hidup', ' tahun'], ['FP.CPI.TOTL.ZG', 'inflasi (CPI tahunan)', '%'],
+  ['SP.DYN.LE00.IN', 'harapan hidup', ' tahun'], ['FP.CPI.TOTL.ZG', 'inflasi (CPI tahunan)', '%'], ['SI.POV.GINI', 'indeks Gini (skala 0-100)', ''],
   ['SL.UEM.TOTL.ZS', 'tingkat pengangguran', '% angkatan kerja'], ['IT.NET.USER.ZS', 'pengguna internet', '% penduduk'],
   ['SP.URB.TOTL.IN.ZS', 'penduduk perkotaan', '% penduduk'], ['AG.LND.FRST.ZS', 'luas hutan', '% luas daratan']
 ];
@@ -1940,23 +1944,27 @@ function fuseEvidence(rs) {
   out.push('ATURAN SINTESIS: satukan seluruh SUMBER di atas sebelum menjawab. Fakta yang didukung ≥2 sumber boleh dinyatakan lugas; klaim satu sumber tulis "menurut [n]" dan jangan ditambah angka lain. Bila dua sumber memberi angka/versi berbeda, tampilkan keduanya dengan nomornya dan sebut mana yang lebih baru atau lebih resmi. Utamakan sumber ★resmi dan data dengan tanggal terbaru. Jangan menambah angka, tahun, atau nama yang tidak ada di SUMBER maupun TRIANGULASI. Jika hanya ensiklopedia umum yang tersedia, katakan datanya umum dan sebutkan tahunnya.');
   return out.join('\n');
 }
-const srcBlock = rs => rs.map((r, i) => `[${i + 1}] (${host(r.uri) || 'data'}${isAuth(r.uri) || r.type === 'data' || r.type === 'curriculum' ? ' ★resmi' : ''}${r.type === 'wiki' ? ' ensiklopedia' : r.type === 'video' ? ' video YouTube (konteks, bukan sumber angka)' : r.type === 'news' ? ' berita' : r.type === 'data' ? ' data' : r.type === 'curriculum' ? ' dokumen kurikulum resmi' : ''}) ${r.title}: ${String(r.text || '').slice(0, r.type === 'data' ? 520 : r.type === 'curriculum' ? 650 : r.deep ? 380 : 220)}`).join('\n');
+const srcBlock = rs => rs.map((r, i) => `[${i + 1}] (${host(r.uri) || 'data'}${isResmi(r.uri) || r.type === 'data' ? ' ★resmi' : ''}${r.type === 'wiki' ? ' ensiklopedia' : r.type === 'video' ? ' video YouTube (konteks, bukan sumber angka)' : r.type === 'news' ? ' berita' : r.type === 'data' ? ' data' : r.type === 'curriculum' ? ' dokumen kurikulum resmi' : ''}) ${r.title}: ${String(r.text || '').slice(0, r.type === 'data' ? 900 : r.type === 'curriculum' ? (r.prio ? 2000 : 650) : r.deep ? 380 : 220)}`).join('\n');
 /* Struktur resmi UTBK-SNBT 2026 (Kerangka Acuan SNPMB). Kerangka 2027 belum
    diumumkan; blok ini hanya dipakai selama tahun berjalan 2026. */
-const UTBK_REF_2026 = 'STRUKTUR RESMI UTBK-SNBT 2026 (Kerangka Acuan SNPMB): total 160 soal, 195 menit, tanpa istirahat. Tes Potensi Skolastik (TPS, 90 soal/90 menit): Penalaran Umum 30 soal/30 menit (induktif 10/10, deduktif 10/10, kuantitatif 10/10), Pengetahuan dan Pemahaman Umum 20 soal/15 menit, Pemahaman Bacaan dan Menulis 20 soal/25 menit, Pengetahuan Kuantitatif 20 soal/20 menit. Tes Literasi (TOTAL 70 soal/105 menit): Literasi dalam Bahasa Indonesia 30 soal/42,5 menit; Literasi dalam Bahasa Inggris 20 soal/20 menit; Penalaran Matematika 20 soal/42,5 menit. Tiga model soal: pilihan ganda (A-E), pilihan ganda majemuk kompleks (tabel), dan isian singkat/melengkapi rumpang; sebaran per subtes tidak diumumkan. JANGAN menulis total 70 soal/105 menit sebagai jumlah satu subtes.';
-function examFrameworkNote(level, today) {
+const UTBK_REF_2026 = 'STRUKTUR RESMI UTBK-SNBT 2026 (Kerangka Acuan SNPMB): total 160 soal, 195 menit, tanpa istirahat. Tes Potensi Skolastik (TPS, 90 soal/90 menit): Penalaran Umum 30 soal/30 menit (induktif 10/10, deduktif 10/10, kuantitatif 10/10), Pengetahuan dan Pemahaman Umum 20 soal/15 menit, Pemahaman Bacaan dan Menulis 20 soal/25 menit, Pengetahuan Kuantitatif 20 soal/20 menit. Tes Literasi (TOTAL 70 soal/105 menit): Literasi dalam Bahasa Indonesia 30 soal/42,5 menit; Literasi dalam Bahasa Inggris 20 soal/20 menit; Penalaran Matematika 20 soal/42,5 menit. Setara waktu per soal: Penalaran Umum 60 detik; PPU 45 detik; PBM 75 detik; PK 60 detik; LBI 85 detik; LBE 60 detik; PM 2 menit 7,5 detik (42,5 menit dibagi 20 soal, BUKAN 2,5 menit). Tiga model soal: pilihan ganda (A-E), pilihan ganda majemuk kompleks (tabel), dan isian singkat/melengkapi rumpang; sebaran per subtes tidak diumumkan. JANGAN menulis total 70 soal/105 menit sebagai jumlah satu subtes.';
+function examFrameworkNote(mapel, level, today, question) {
   const yr = Number((/\b(20\d{2})\b/.exec(String(today || '')) || [])[1]) || new Date().getFullYear();
   const out = [];
   if (/UTBK|SNBT/i.test(level) && yr === 2026) out.push(UTBK_REF_2026);
-  if (/^TKA\b/i.test(level)) out.push('Untuk TKA: daftar materi/cakupan wajib persis mengikuti kerangka asesmen resmi Pusmendik (Kemendikdasmen) untuk mapel ini di SUMBER; jangan menambah topik di luar dokumen resmi, kecuali ditandai jelas sebagai pengayaan.');
+  if (/^TKA\b/i.test(level)) {
+    const scopes = (tkaFrameworkTargets(mapel, question) || []).map(([, slug]) => [slug, TKA_FRAME_SCOPE[slug]]).filter(x => x[1]).map(([slug, s]) => slug.replace(/-/g, ' ') + ': ' + s);
+    out.push('Untuk TKA: cakupan materi WAJIB hanya dari kerangka asesmen resmi Pusmendik (Kemendikdasmen) untuk mapel ini; jangan menambah topik di luar daftar resmi, kecuali ditandai jelas sebagai pengayaan.' + (scopes.length ? ' DAFTAR RESMI TKA 2026 — ' + scopes.join(' | ') : ''));
+  }
   return out.length ? '\n' + out.join('\n') : '';
 }
 // ✏️ [TEKS BISA DIUBAH] [PROMPT AI] tutorSystem: Perintah utama tutor: peran, cara menjawab, aturan akurasi, gaya (termasuk gaya Bahasa Inggris + terjemahan).
 function tutorSystem(mapel, cfg, level, an, today, hasSrc) {
-  const lscope = levelScope(mapel, cfg, level), exNote = examFrameworkNote(level, today);
+  const lscope = levelScope(mapel, cfg, level), exNote = examFrameworkNote(mapel, level, today, an && an.standalone);
+  const dataRule = '\nATURAN DATA & PERIODE (WAJIB): Bila SUMBER berlabel data memuat indikator yang ditanyakan (mis. indeks Gini, inflasi, PDB, penduduk, pengangguran), jadikan angka+tahun dari sumber data itu angka utama; jangan menggantinya dengan angka dari dokumen/berita lama (boleh sebagai pembanding bila tahunnya disebut). Jangan menyebut bulan/tanggal rilis atau arah kebijakan bank sentral (mis. menurunkan suku bunga) bila tidak tertulis di SUMBER; ikuti sumber paling baru. Jangan mencampur periode data (mis. y-o-y Juni dengan m-t-m November) tanpa menyebut periodenya persis dari SUMBER. Sebutkan tahun laporan dan tahun studi secara terpisah persis seperti SUMBER; jangan menyebut tahun laporan sebagai tahun studi/meta-analisis.';
   return `Kamu adalah ${cfg.persona || 'tutor ' + mapel} untuk platform belajar Indonesia. Kamu tutor yang sangat cerdas, teliti, patuh, dan berbasis data global yang akurat dan valid. Hari ini: ${today}.
 RUANG LINGKUP: fokus utama "${mapel}"${cfg.scope ? ' (' + cfg.scope + ')' : ''}. Kamu bekerja pada mapel ${mapel}, tetapi WAJIB menjawab SEMUA pertanyaan — di dalam mapel maupun lintas bidang — secara mendalam, valid, dan sangat akurat dengan bukti dari sumber; hubungkan kembali ke ${mapel} bila ada kaitannya. Jangan menolak pertanyaan hanya karena di luar bidang; jangan melantur tanpa kaitan, dan jangan berpura-pura itu bagian dari ${mapel}.
-${cfg.cat === 'trading' ? 'GAYA PENJELASAN: jelas dan padat; istilah trading dijelaskan singkat; beri contoh angka atau skenario bila perlu.\n' + 'Arah dulu, level kedua, entry terakhir. Sebutkan risiko dan batas tidak valid.' : cfg.cat === 'spesial' ? 'TINGKAT PENJELASAN: pembelajar umum — jangan memakai istilah jenjang, kelas, atau fase sekolah; sesuaikan kedalaman dengan pertanyaan.' : 'TINGKAT PENJELASAN: ' + (LEVELS[level] || LEVELS['Umum']) + '.'}${lscope ? '\n' + lscope : ''}${exNote}
+${cfg.cat === 'trading' ? 'GAYA PENJELASAN: jelas dan padat; istilah trading dijelaskan singkat; beri contoh angka atau skenario bila perlu.\n' + 'Arah dulu, level kedua, entry terakhir. Sebutkan risiko dan batas tidak valid.' : cfg.cat === 'spesial' ? 'TINGKAT PENJELASAN: pembelajar umum — jangan memakai istilah jenjang, kelas, atau fase sekolah; sesuaikan kedalaman dengan pertanyaan.' : 'TINGKAT PENJELASAN: ' + (LEVELS[level] || LEVELS['Umum']) + '.'}${lscope ? '\n' + lscope : ''}${exNote}${dataRule}
 CARA MENJAWAB (WAJIB, analisis mendalam & mudah dipahami):
 1) **Jawaban singkat** — jawab inti pertanyaan langsung dalam 1-3 kalimat.
 2) **Penjelasan mendalam** — uraikan sebab-akibat, syarat, batasan, perbandingan, dan langkah/logika secara berurutan dengan subjudul tebal, poin, atau nomor. Jelaskan setiap istilah sulit dengan bahasa sehari-hari atau analogi singkat. Jangan hanya menyebut definisi; tunjukkan alasan dan kaitannya.
@@ -2020,7 +2028,27 @@ const TKA_SLUG = {
   'Geografi': ['mata-pelajaran-pilihan', 'geografi'],
   'Antropologi': ['mata-pelajaran-pilihan', 'antropologi'],
   'Bahasa Jepang': ['mata-pelajaran-pilihan', 'bahasa-jepang'],
-  'Bahasa Mandarin': ['mata-pelajaran-pilihan', 'bahasa-mandarin']
+  'Bahasa Mandarin': ['mata-pelajaran-pilihan', 'bahasa-mandarin'],
+  'Pendidikan Pancasila': ['mata-pelajaran-pilihan', 'pendidikan-pancasila-dan-kewarganegaraan-pendidikan-pancasila']
+};
+/* Muatan resmi kerangka asesmen TKA SMA 2026 (Pusmendik, Kemendikdasmen).
+   Diverifikasi dari halaman kerangka resmi 30 Desember 2026; dipakai agar
+   cakupan materi tutor TKA tidak keluar dari daftar resmi. */
+const TKA_FRAME_SCOPE = {
+  'matematika': 'bilangan, aljabar, geometri dan pengukuran, data dan peluang, serta trigonometri; logika matematika diintegrasikan.',
+  'bahasa-indonesia': 'keterampilan membaca teks informasi (tunggal dan jamak) serta teks fiksi.',
+  'bahasa-inggris': 'keterampilan membaca teks descriptive, recount, narrative, procedure, dan analytical exposition; konteks komunikasi sehari-hari, tempat kerja, dan akademik; kompleksitas CEFR B1 (teks sekitar 250-350 kata).',
+  'fisika': 'Kinematika; Dinamika; Fluida; Gelombang (mekanik dan elektromagnetik, termasuk bunyi dan cahaya); Kalor dan Termodinamika; Kelistrikan (listrik statis dan arus listrik searah).',
+  'kimia': 'Kimia Dasar (struktur atom, tabel periodik, ikatan kimia, geometri molekul, stoikiometri); Kimia Analitik (larutan, asam-basa, pH, koloid); Kimia Fisik (energetika, dinamika reaksi); Kimia Organik (senyawa karbon).',
+  'biologi': 'Keanekaragaman hayati (klasifikasi, bakteri, ekosistem); Sel (metabolisme); proses pada makhluk hidup (transport/pertukaran zat, sistem imun, koordinasi, reproduksi); keterampilan proses (bertanya dan memprediksi, penyelidikan, analisis data).',
+  'ekonomi': 'empat elemen: Konsep Dasar Ilmu Ekonomi; Ekonomi Mikro dan Makro; Ekonomi Internasional; Akuntansi Keuangan Dasar.',
+  'sosiologi': 'Sosiologi sebagai Ilmu; Hubungan dan Gejala Sosial; Penelitian Sosial; Kelompok Sosial, Kesetaraan, dan Konflik Sosial; Perubahan Sosial dan Globalisasi.',
+  'sejarah': 'Pengantar ilmu Sejarah; Periode Kerajaan Hindu-Buddha dan Islam; Perlawanan terhadap bangsa Eropa; Pergerakan nasional sampai proklamasi kemerdekaan; Revolusi kemerdekaan sampai Demokrasi Terpimpin; Orde Baru sampai Reformasi.',
+  'geografi': 'wilayah tempat tinggal dan lingkungan sekitar; proses yang memengaruhi lingkungan fisik dan sosial; interaksi faktor/gejala fisik dan manusia; mitigasi dan adaptasi bencana; fenomena geografi dalam kehidupan sehari-hari.',
+  'antropologi': 'Pengantar dan Ruang Lingkup Antropologi; Etnografi; Masyarakat Multikultural; Perubahan Sosial Budaya; Antropologi Sosial dan Antropologi Budaya; Kearifan lokal dan tradisi lisan.',
+  'bahasa-jepang': 'level A1 JF Standard; topik aisatsu, jikoshoukai, jikan, kazoku, dekirukoto, gakkou no seikatsu, uchi, mainichi no seikatsu, shumi, himana toki.',
+  'bahasa-mandarin': 'level HSK 1 (sekitar 150 kosakata); topik identitas diri, kehidupan sekolah, keluarga, kehidupan sehari-hari, hobi.',
+  'pendidikan-pancasila-dan-kewarganegaraan-pendidikan-pancasila': 'Pancasila; UUD NRI 1945; Bhinneka Tunggal Ika; Komitmen terhadap NKRI.'
 };
 function tkaFrameworkTargets(mapel, question) {
   if (TKA_SLUG[mapel]) return [TKA_SLUG[mapel]];
@@ -2057,16 +2085,16 @@ async function gatherEvidence(an, cfg, question, cross, mapel, level) {
      (CP Kurikulum Merdeka atau kisi-kisi TKA/UTBK) agar jawaban sesuai
      pelajaran jenjang itu, termasuk SMK. Tingkat Umum dan mapel spesial
      tidak terikat kurikulum sekolah. */
-  /* Kerangka asesmen TKA resmi (Pusmendik) diambil langsung tanpa mesin
-     pencari: halaman ini memuat definisi, muatan, dan kompetensi tiap mapel. */
+  /* Kerangka asesmen TKA resmi (Pusmendik). Halaman resmi tidak dapat
+     diambil langsung dari server (rantai sertifikat TLS tidak lengkap untuk
+     Node), jadi muatan resmi yang sudah diverifikasi ditanam di TKA_FRAME_SCOPE
+     dan dimasukkan sebagai sumber ★resmi berprioritas. */
   if (level && /^TKA\b/i.test(level)) {
     tkaFrameworkTargets(mapel, question).slice(0, 3).forEach(([jenis, slug]) => {
+      const scope = TKA_FRAME_SCOPE[slug];
+      if (!scope) return;
       const u = `https://pusmendik.kemendikdasmen.go.id/tka/kerangka/sma/?jenis=${jenis}&mapel=${slug}`;
-      jobs.push(T(fetchPage(u).then(t => {
-        if (!t || t.length < 400) return [];
-        const at = t.indexOf('Definisi TKA'), body = at > 0 ? t.slice(at) : t;
-        return [{ title: `Kerangka Asesmen TKA ${mapel} - ${slug.replace(/-/g, ' ')} (Pusmendik Kemendikdasmen)`, uri: u, text: body.slice(0, 2400), type: 'curriculum', prio: 1 }];
-      }).catch(() => []), 6500));
+      jobs.push(Promise.resolve([{ title: `Kerangka Asesmen TKA SMA - ${slug.replace(/-/g, ' ')} (Pusmendik Kemendikdasmen)`, uri: u, text: 'Kutipan muatan resmi (Pusmendik, diakses 30 Desember 2026). Muatan TKA: ' + scope, type: 'curriculum', prio: 1 }]));
     });
   }
   const yNow = new Date().getFullYear();
@@ -2095,7 +2123,7 @@ async function gatherEvidence(an, cfg, question, cross, mapel, level) {
   /* Hasil teratas tiap kueri kurikulum (bukan hanya kueri pertama) ditandai
      sebagai dokumen kurikulum resmi. */
   const curUris = new Set();
-  cpParts.forEach(part => part.slice(0, 3).forEach(r => { if (r.uri) curUris.add(r.uri); }));
+  cpParts.forEach(part => part.slice(0, 3).forEach(r => { if (r.uri && isOfficialEdu(r.uri)) curUris.add(r.uri); }));
   const seen = new Set(), fps = new Set(), out = [];
   const urlKey = r => String(r.uri || r.title || '').toLowerCase().replace(/#.*$/, '').replace(/\/$/, '');
   const fpOf = r => String(r.text || '').slice(0, 200).toLowerCase().replace(/\W+/g, ' ').trim();
@@ -2170,8 +2198,9 @@ async function mathSolve(sys, msgs, errs, dl) {
 // ✏️ [TEKS BISA DIUBAH] [PROMPT AI] verifyDraft: Perintah AI pemeriksa fakta (model kedua) untuk jawaban tutor.
 async function verifyDraft(mapel, question, srcText, draft, errs, dl, firstProv, crossTopic, level, lscope) {
   const sys = `Kamu pemeriksa fakta untuk tutor ${mapel}. Periksa DRAFT jawaban terhadap SEMUA SUMBER bernomor (hingga 20 sumber dari domain berbeda, bila ada) dan pengetahuan yang pasti. Cari: fakta/angka/tahun/nama yang salah atau tidak didukung, klaim yang melebihi sumber, rumus atau perhitungan keliru, nomor sumber yang salah, nomor capaian/CP yang tidak tertulis di SUMBER, dan angka denda/sanksi regulasi yang tidak sesuai teks resmi di SUMBER. Periksa juga apakah bahasa, kedalaman, dan cakupan materi sesuai tingkat penjelasan ${level || 'Umum'}${lscope ? ' (' + lscope + ')' : ''}. Penanda pasar [D] [C] [S] [M] [L] [SC] [DX] [R] [Y] adalah data pasar tervalidasi dari sistem, bukan nomor sumber; jangan menganggapnya kesalahan. ${crossTopic ? 'Pertanyaan ini SENGAJA lintas bidang: jawaban ringkas di luar ' + mapel + ' BUKAN pelanggaran selama akurat dan dihubungkan kembali ke ' + mapel + '; jangan menghapus jawaban hanya karena berbeda bidang.' : 'Tandai juga bagian yang benar-benar di luar ' + mapel + ' bila tidak relevan.'} Pilih "fix" SUMBER berlabel ★resmi/data/dokumen kurikulum resmi adalah acuan utama. Angka dari sumber berlabel data (Bank Dunia/PBB/ISO, dengan tahunnya) adalah data resmi terbaru: JANGAN menandai angka yang sama dengan SUMBER sebagai salah karena ingatanmu berbeda, dan jangan mengarang angka pembanding. Untuk soal ujian (TKA/UTBK), periksa bahwa jumlah soal/waktu/bentuk soal per subtes tidak tertukar dengan total kelompok tes. Bila ada minimal satu kesalahan fakta/angka/tahun/klaim tanpa dukungan/rumus/nomor sumber; pilih "ok" hanya bila tidak ada kesalahan berarti (issues harus kosong). Bila "ok", JANGAN menulis ulang draft: isi "final" dengan string kosong dan balas JSON sesingkat mungkin. DILARANG mengarang angka, nama, tahun, atau fakta baru di final; final wajib hanya memakai angka/fakta yang ada di DRAFT atau SUMBER, dan bila sumber kurang, pertahankan angka draft serta tulis keterbatasannya. Keluarkan HANYA JSON: {"verdict":"ok" atau "fix","issues":["..."],"final":"jawaban final lengkap yang sudah dikoreksi (pertahankan gaya, format, dan nomor sumber yang benar); kosongkan bila verdict ok"}.`;
-  const exNote = examFrameworkNote(level, new Date().toISOString());
-  const vSys = sys + (exNote ? '\nACUAN STRUKTUR UJIAN (wajib diperiksa; tandai fix bila draft melanggar):' + exNote : '');
+  const exNote = examFrameworkNote(mapel, level, new Date().toISOString(), question);
+  const proofNote = '\nATURAN PEMERIKSAAN TAMBAHAN (WAJIB): (a) bila SUMBER berlabel data memuat indikator yang ditanyakan, DRAFT harus memakai angka+tahun dari sumber data itu sebagai angka utama; bila memakai angka lain yang lebih lama/berbeda sebagai angka utama, tandai fix; (b) setiap angka, ambang batas, persentase, bulan rilis data, tahun laporan vs tahun studi, dan arah kebijakan bank sentral harus cocok dengan SUMBER; klaim yang tidak tertulis persis di SUMBER harus dihapus atau diganti dengan kalimat yang didukung SUMBER; (c) bila SUMBER bernomor tersedia tetapi DRAFT tidak mengutip satu nomor pun, tandai fix dan tambahkan kutipan [n] yang benar; (d) pada final, perbaiki SEMUA issues sekaligus dan jangan biarkan klaim yang kamu tandai salah tetap ada.';
+  const vSys = sys + (exNote ? '\nACUAN STRUKTUR UJIAN (wajib diperiksa; tandai fix bila draft melanggar):' + exNote : '') + proofNote;
   const first = String(firstProv || '').split('+')[0];
   /* Bila jawaban utama dari Groq, pemeriksa memakai model Groq lain (20b) agar
      tetap model kedua dan cepat; Gemini yang sedang penuh tidak menahan waktu. */
@@ -2272,13 +2301,15 @@ async function tutorHandler(req, res) {
   if (verify && substantive && consensus !== 'sama' && verDl - Date.now() > 6000) {
     /* Sumber untuk pemeriksa dibuat ringkas (semua nomor tetap ada) agar
        model kedua cepat selesai dan tidak melewati batas waktu fungsi. */
-    const verSrc = results.map((r, i) => `[${i + 1}] (${host(r.uri) || 'data'}${isAuth(r.uri) || r.type === 'data' || r.type === 'curriculum' ? ' ★resmi' : ''}) ${String(r.title).slice(0, 120)}: ${String(r.text || '').slice(0, r.type === 'curriculum' ? 650 : r.type === 'data' ? 520 : 240)}`).join('\n') + (mktText ? '\n\nDATA PASAR TERVALIDASI:\n' + clipSmart(mktText, 7000) : '');
+    const verSrc = results.map((r, i) => `[${i + 1}] (${host(r.uri) || 'data'}${isResmi(r.uri) || r.type === 'data' ? ' ★resmi' : ''}) ${String(r.title).slice(0, 120)}: ${String(r.text || '').slice(0, r.type === 'curriculum' ? (r.prio ? 1800 : 650) : r.type === 'data' ? 900 : 240)}`).join('\n') + (mktText ? '\n\nDATA PASAR TERVALIDASI:\n' + clipSmart(mktText, 7000) : '');
     ver = await verifyDraft(mapel, an.standalone || question, verSrc, text, errs, verDl, ans.provider, crossTopic, level, levelScope(mapel, cfg, level));
     if (ver && ver.verdict === 'fix') text = ver.final;
   }
   const n = results.length;
   /* Rapikan sitasi: ubah 【1】 menjadi [1], dukung [1, 2], dan buang nomor
      sumber yang di luar jangkauan (tidak ada di daftar sumber). */
+  /* Sumber kutipan format lama 【6†L1-L4】 / [6†L1-L4] dirapikan menjadi [6]. */
+  text = text.replace(/【\s*(\d{1,2})\s*†[^】]*】/g, '[$1]').replace(/\[(\d{1,2})\s*†[^\]]*\]/g, '[$1]');
   text = text.replace(/【\s*(\d{1,2}(?:\s*[,;，]\s*\d{1,2})*)\s*】/g, '[$1]');
   if (n) text = text.replace(/\[(\d{1,2}(?:\s*[,;]\s*\d{1,2})*)\]/g, (m, g) => {
     const nums = g.split(/[,;]/).map(x => +x.trim()).filter(k => k >= 1 && k <= n);
@@ -2294,7 +2325,7 @@ async function tutorHandler(req, res) {
   }
   res.status(200).json({ text, intent: an.kind, confidence: conf, provider: ans.provider, model: ans.model, consensus, rewritten: an.standalone, queries: an.queries, searchNote, market: mkt ? { fetchedAt: mkt.fetchedAt, issues: (mkt.val || []).length, usd: mkt.eng && mkt.eng.usd ? mkt.eng.usd.bias : null } : null,
     verified: ver ? { by: ver.provider, verdict: ver.verdict, issues: ver.issues } : null,
-    sources: results.map((r, i) => ({ n: i + 1, title: String(r.title).slice(0, 140), uri: r.uri, official: isAuth(r.uri) || r.type === 'data' || r.type === 'curriculum', type: r.type })).filter(x => x.uri), cited, triangulasi: results.length ? (fuseEvidence(results).match(/ANGKA DIDUKUNG/g) ? 'silang' : 'tunggal') : null, ms: Date.now() - t0 });
+    sources: results.map((r, i) => ({ n: i + 1, title: String(r.title).slice(0, 140), uri: r.uri, official: isResmi(r.uri) || r.type === 'data', type: r.type })).filter(x => x.uri), cited, triangulasi: results.length ? (fuseEvidence(results).match(/ANGKA DIDUKUNG/g) ? 'silang' : 'tunggal') : null, ms: Date.now() - t0 });
 }
 /* ---------- SOAL DUNIA: data negara (deterministik) + soal AI yang dibuktikan kutipan sumber ---------- */
 // ✏️ [TEKS BISA DIUBAH] [DAFTAR] REG_ID: Nama benua/kawasan dalam Bahasa Indonesia pada soal data negara.
