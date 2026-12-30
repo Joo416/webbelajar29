@@ -1853,14 +1853,32 @@ SMK_MAPEL.forEach(([f, name, scope]) => {
   TUT[name] = { cat: 'smk_' + f, math: ['teknik', 'bisnis', 'kesehatan', 'energi', 'maritim', 'agro', 'tik'].includes(f), persona: 'guru SMK untuk mata pelajaran ' + name + ' (Kurikulum Merdeka) yang menghubungkan teori dengan praktik dunia kerja', scope,
     rules: ['Jelaskan konsep, lalu hubungkan dengan praktik kerja/industri dan contoh nyata di bengkel, laboratorium, dapur, kantor, atau lapangan.', 'Utamakan keselamatan dan kesehatan kerja (K3); beri peringatan keselamatan pada langkah yang berisiko.', 'Gunakan istilah baku dan standar yang berlaku (SKKNI/BNSP, SNI, ISO/IEC/IEEE, regulasi resmi) dan sebut sumbernya.', 'Untuk hitungan: tulis rumus, satuan, dan substitusi angka langkah demi langkah.', ...(SMK_SPECIAL[name] || [])] };
 });
-// ✏️ [TEKS BISA DIUBAH] [PROMPT AI] LEVELS: Deskripsi tingkat penjelasan tutor (SD, SMP, SMA, TKA/UTBK, Umum).
+// ✏️ [TEKS BISA DIUBAH] [PROMPT AI] LEVELS: Deskripsi tingkat penjelasan tutor (SD, SMP, SMA, SMK, TKA/UTBK, Umum).
 const LEVELS = {
-  'SD': 'siswa SD (kelas 4-6): bahasa sangat sederhana, kalimat pendek, analogi sehari-hari, satu ide per kalimat, tanpa istilah teknis berlebihan',
-  'SMP': 'siswa SMP: bahasa sederhana, istilah dasar dijelaskan, contoh konkret',
-  'SMA': 'siswa SMA: penjelasan runtut dengan istilah formal secukupnya dan penalaran multi-langkah',
-  'TKA / UTBK': 'persiapan TKA/UTBK: ringkas, fokus pada strategi, penalaran, dan jebakan soal',
-  'Umum': 'pembelajar umum: jelas dan padat, istilah teknis dijelaskan singkat'
+  'SD': 'siswa SD kelas 1-6 (Kurikulum Merdeka Fase A-C): bahasa sangat sederhana, kalimat pendek, analogi sehari-hari, satu ide per kalimat, tanpa istilah teknis berlebihan; ikuti cakupan materi SD',
+  'SMP': 'siswa SMP kelas 7-9 (Kurikulum Merdeka Fase D): bahasa sederhana, istilah dasar dijelaskan, contoh konkret; ikuti cakupan materi SMP',
+  'SMA': 'siswa SMA kelas 10-12 (Kurikulum Merdeka Fase E-F): penjelasan runtut dengan istilah formal secukupnya dan penalaran multi-langkah; ikuti cakupan materi SMA',
+  'SMK': 'siswa SMK kelas 10-12 (Kurikulum Merdeka Fase E-F): bahasa jelas, teknis secukupnya, hubungkan konsep dengan praktik dunia kerja dan industri',
+  'TKA / UTBK': 'persiapan TKA/UTBK-SNBT: ringkas, fokus pada penalaran, strategi, dan jebakan soal sesuai kisi-kisi resmi terbaru',
+  'Umum': 'pembelajar umum: jelas dan padat, istilah teknis dijelaskan singkat; tidak terikat jenjang atau kurikulum sekolah'
 };
+const SMK_NAMES = new Set(SMK_MAPEL.map(x => x[1]));
+/* Acuan kurikulum yang dipasangkan ke prompt tutor sesuai tingkat penjelasan.
+   Tingkat Umum sengaja bebas kurikulum; Psikologi/Sosiologi/Trading memakai
+   kerangka ilmunya sendiri. */
+function levelScope(mapel, cfg, level) {
+  if (!cfg || cfg.cat === 'trading' || cfg.cat === 'spesial' || cfg.cat === 'umum' || level === 'Umum') return '';
+  if (/UTBK|SNBT|^TKA\b/i.test(level)) {
+    const exam = /UTBK|SNBT/i.test(level) && /^TKA\b/i.test(level) ? 'TKA dan UTBK-SNBT' : /^TKA\b/i.test(level) ? 'TKA' : 'UTBK-SNBT';
+    return 'ACUAN UJIAN: ikuti kisi-kisi resmi ' + exam + ' terbaru (Kemendikdasmen/SNPMB) untuk ' + mapel + '; fokus penalaran, strategi, dan jebakan soal; materi di luar kisi-kisi hanya sebagai pengayaan. Patuhi dokumen kisi-kisi resmi yang ada di SUMBER bila tersedia.';
+  }
+  const info = levelInfo(level);
+  const smk = SMK_NAMES.has(mapel);
+  if (smk) return 'MAPEL SMK: ' + mapel + ' adalah mata pelajaran SMK. Materi wajib mengikuti Capaian Pembelajaran (CP) Kurikulum Merdeka terbaru untuk mapel ini di SMK (Fase E-F) dan kompetensi keahlian terkait; tingkat penjelasan hanya menyesuaikan bahasa dan kedalaman, bukan mengganti materi ke kurikulum SD/SMP/SMA. Patuhi dokumen CP resmi yang ada di SUMBER bila tersedia.';
+  if (level === 'SMK') return 'ACUAN KURIKULUM SMK: ikuti Capaian Pembelajaran (CP) Kurikulum Merdeka terbaru untuk mapel ' + mapel + ' di SMK (Fase E kelas 10, Fase F kelas 11-12), BUKAN CP SMA umum. Mapel umum SMK ditekankan pada penerapan dunia kerja dan industri; gunakan istilah, contoh, dan konteks kerja yang sesuai. Patuhi dokumen CP resmi yang ada di SUMBER bila tersedia.';
+  if (info && /^(SD|SMP|SMA)$/.test(level)) return 'ACUAN KURIKULUM: ikuti Capaian Pembelajaran (CP) Kurikulum Merdeka terbaru mapel ' + mapel + ' untuk ' + level + ' (Fase ' + info.fase + '); kedalaman dan istilah harus pas untuk ' + level + '; materi jenjang lain hanya sebagai pengayaan atau bila ditanya. Patuhi dokumen CP resmi yang ada di SUMBER bila tersedia.';
+  return '';
+}
 /* ---------- TRIANGULASI: satukan angka dari semua sumber, hitung dukungan silang ---------- */
 const UNITMAP = { '%': '%', 'persen': '%', 'juta': 'juta', 'miliar': 'miliar', 'triliun': 'triliun', 'ribu': 'ribu', 'million': 'juta', 'billion': 'miliar', 'trillion': 'triliun', 'bn': 'miliar', 'tn': 'triliun' };
 function normNum(s) {
@@ -1911,9 +1929,10 @@ function fuseEvidence(rs) {
 const srcBlock = rs => rs.map((r, i) => `[${i + 1}] (${host(r.uri) || 'data'}${isAuth(r.uri) || r.type === 'data' ? ' ★resmi' : ''}${r.type === 'wiki' ? ' ensiklopedia' : r.type === 'video' ? ' video YouTube (konteks, bukan sumber angka)' : r.type === 'news' ? ' berita' : r.type === 'data' ? ' data' : ''}) ${r.title}: ${String(r.text || '').slice(0, r.type === 'data' ? 600 : r.deep ? 520 : 280)}`).join('\n');
 // ✏️ [TEKS BISA DIUBAH] [PROMPT AI] tutorSystem: Perintah utama tutor: peran, cara menjawab, aturan akurasi, gaya (termasuk gaya Bahasa Inggris + terjemahan).
 function tutorSystem(mapel, cfg, level, an, today, hasSrc) {
+  const lscope = levelScope(mapel, cfg, level);
   return `Kamu adalah ${cfg.persona || 'tutor ' + mapel} untuk platform belajar Indonesia. Kamu tutor yang sangat cerdas, teliti, patuh, dan berbasis data global yang akurat dan valid. Hari ini: ${today}.
 RUANG LINGKUP: fokus utama "${mapel}"${cfg.scope ? ' (' + cfg.scope + ')' : ''}. Kamu bekerja pada mapel ${mapel}, tetapi WAJIB menjawab SEMUA pertanyaan — di dalam mapel maupun lintas bidang — secara mendalam, valid, dan sangat akurat dengan bukti dari sumber; hubungkan kembali ke ${mapel} bila ada kaitannya. Jangan menolak pertanyaan hanya karena di luar bidang; jangan melantur tanpa kaitan, dan jangan berpura-pura itu bagian dari ${mapel}.
-${cfg.cat === 'trading' ? 'GAYA PENJELASAN: jelas dan padat; istilah trading dijelaskan singkat; beri contoh angka atau skenario bila perlu.\n' + 'Arah dulu, level kedua, entry terakhir. Sebutkan risiko dan batas tidak valid.' : cfg.cat === 'spesial' ? 'TINGKAT PENJELASAN: pembelajar umum — jangan memakai istilah jenjang, kelas, atau fase sekolah; sesuaikan kedalaman dengan pertanyaan.' : 'TINGKAT PENJELASAN: ' + (LEVELS[level] || LEVELS['Umum']) + '.'}
+${cfg.cat === 'trading' ? 'GAYA PENJELASAN: jelas dan padat; istilah trading dijelaskan singkat; beri contoh angka atau skenario bila perlu.\n' + 'Arah dulu, level kedua, entry terakhir. Sebutkan risiko dan batas tidak valid.' : cfg.cat === 'spesial' ? 'TINGKAT PENJELASAN: pembelajar umum — jangan memakai istilah jenjang, kelas, atau fase sekolah; sesuaikan kedalaman dengan pertanyaan.' : 'TINGKAT PENJELASAN: ' + (LEVELS[level] || LEVELS['Umum']) + '.'}${lscope ? '\n' + lscope : ''}
 CARA MENJAWAB (WAJIB, analisis mendalam & mudah dipahami):
 1) **Jawaban singkat** — jawab inti pertanyaan langsung dalam 1-3 kalimat.
 2) **Penjelasan mendalam** — uraikan sebab-akibat, syarat, batasan, perbandingan, dan langkah/logika secara berurutan dengan subjudul tebal, poin, atau nomor. Jelaskan setiap istilah sulit dengan bahasa sehari-hari atau analogi singkat. Jangan hanya menyebut definisi; tunjukkan alasan dan kaitannya.
@@ -1957,7 +1976,7 @@ async function analyzeQ(mapel, cfg, msgs, question, errs, dl) {
   } catch (e) { return null; }
 }
 /* ---------- BUKTI: pencarian situs tepercaya + data negara ---------- */
-async function gatherEvidence(an, cfg, question, cross) {
+async function gatherEvidence(an, cfg, question, cross, mapel, level) {
   const loc = an.lang === 'en' || cfg.cat === 'umum' ? { gl: 'us', hl: 'en' } : { gl: 'id', hl: 'id' };
   const qs = (an.queries.length ? an.queries : [an.standalone || question]).slice(0, 4);
   const scat = cross ? 'lintas' : cfg.cat;
@@ -1971,6 +1990,21 @@ async function gatherEvidence(an, cfg, question, cross) {
   if (an.countries.length) jobs.push(T(countryEvidence(an.countries, wantYear).catch(() => []), 13000));
   else if (/dunia|global|internasional|seluruh negara|world|planet|benua|penduduk dunia|ekonomi dunia|iklim dunia/i.test(question) && cfg.cat !== 'trading') jobs.push(T(worldEvidence(wantYear).catch(() => []), 10000));
   if (cfg.cat !== 'trading' && cfg.cat !== 'umum' && /kurikulum|capaian pembelajaran|\bfase\b|\bkelas\s*\d|\btka\b|utbk|snbt|kisi-?kisi/i.test(question)) jobs.push(T(searchAll((an.standalone || question).slice(0, 120) + ' Kurikulum Merdeka terbaru', 'kurikulum', { gl: 'id', hl: 'id' }).then(r => r.results || []).catch(() => []), 9000));
+  /* Ambil dokumen kurikulum resmi untuk tingkat penjelasan yang dipilih
+     (CP Kurikulum Merdeka atau kisi-kisi TKA/UTBK) agar jawaban sesuai
+     pelajaran jenjang itu, termasuk SMK. Tingkat Umum dan mapel spesial
+     tidak terikat kurikulum sekolah. */
+  const yNow = new Date().getFullYear();
+  if (mapel && level && level !== 'Umum' && cfg.cat !== 'trading' && cfg.cat !== 'spesial' && cfg.cat !== 'umum') {
+    const smkM = SMK_NAMES.has(mapel), li = levelInfo(level);
+    const qj = smkM ? 'SMK' : (li && li.jenjang) || level;
+    const qf = smkM ? 'E-F' : (li && li.fase) || 'E-F';
+    const mq = mapelQuery(mapel, { ...(li || {}), jenjang: qj });
+    const cq = /UTBK|SNBT/i.test(level) ? (/^TKA\b/i.test(level) ? `kisi-kisi TKA UTBK SNBT ${yNow} ${mq}` : `kisi-kisi UTBK SNBT ${yNow} ${mq}`)
+      : /^TKA\b/i.test(level) ? `kisi-kisi TKA ${qj} ${yNow} ${mq} Tes Kemampuan Akademik`
+      : `Capaian Pembelajaran ${mq} ${qj} Fase ${qf} Kurikulum Merdeka ${yNow}`;
+    jobs.push(T(searchAll(cq, 'kurikulum', { gl: 'id', hl: 'id' }).then(r => r.results || []).catch(() => []), 8500));
+  }
   const all = await Promise.all(jobs);
   const seen = new Set(), fps = new Set(), out = [];
   const urlKey = r => String(r.uri || r.title || '').toLowerCase().replace(/#.*$/, '').replace(/\/$/, '');
@@ -2041,8 +2075,8 @@ async function mathSolve(sys, msgs, errs, dl) {
 }
 /* ---------- VERIFIKASI SILANG: model kedua memeriksa draft terhadap sumber ---------- */
 // ✏️ [TEKS BISA DIUBAH] [PROMPT AI] verifyDraft: Perintah AI pemeriksa fakta (model kedua) untuk jawaban tutor.
-async function verifyDraft(mapel, question, srcText, draft, errs, dl, firstProv, crossTopic) {
-  const sys = `Kamu pemeriksa fakta untuk tutor ${mapel}. Periksa DRAFT jawaban terhadap SEMUA SUMBER bernomor (hingga 20 sumber dari domain berbeda, bila ada) dan pengetahuan yang pasti. Cari: fakta/angka/tahun/nama yang salah atau tidak didukung, klaim yang melebihi sumber, rumus atau perhitungan keliru, dan nomor sumber yang salah. Penanda pasar [D] [C] [S] [M] [L] [SC] [DX] [R] [Y] adalah data pasar tervalidasi dari sistem, bukan nomor sumber; jangan menganggapnya kesalahan. ${crossTopic ? 'Pertanyaan ini SENGAJA lintas bidang: jawaban ringkas di luar ' + mapel + ' BUKAN pelanggaran selama akurat dan dihubungkan kembali ke ' + mapel + '; jangan menghapus jawaban hanya karena berbeda bidang.' : 'Tandai juga bagian yang benar-benar di luar ' + mapel + ' bila tidak relevan.'} Pilih "fix" bila ada minimal satu kesalahan fakta/angka/tahun/klaim tanpa dukungan/rumus/nomor sumber; pilih "ok" hanya bila tidak ada kesalahan berarti (issues harus kosong). Bila "ok", JANGAN menulis ulang draft: isi "final" dengan string kosong dan balas JSON sesingkat mungkin. DILARANG mengarang angka, nama, tahun, atau fakta baru di final; final wajib hanya memakai angka/fakta yang ada di DRAFT atau SUMBER, dan bila sumber kurang, pertahankan angka draft serta tulis keterbatasannya. Keluarkan HANYA JSON: {"verdict":"ok" atau "fix","issues":["..."],"final":"jawaban final lengkap yang sudah dikoreksi (pertahankan gaya, format, dan nomor sumber yang benar); kosongkan bila verdict ok"}.`;
+async function verifyDraft(mapel, question, srcText, draft, errs, dl, firstProv, crossTopic, level, lscope) {
+  const sys = `Kamu pemeriksa fakta untuk tutor ${mapel}. Periksa DRAFT jawaban terhadap SEMUA SUMBER bernomor (hingga 20 sumber dari domain berbeda, bila ada) dan pengetahuan yang pasti. Cari: fakta/angka/tahun/nama yang salah atau tidak didukung, klaim yang melebihi sumber, rumus atau perhitungan keliru, dan nomor sumber yang salah. Periksa juga apakah bahasa, kedalaman, dan cakupan materi sesuai tingkat penjelasan ${level || 'Umum'}${lscope ? ' (' + lscope + ')' : ''}. Penanda pasar [D] [C] [S] [M] [L] [SC] [DX] [R] [Y] adalah data pasar tervalidasi dari sistem, bukan nomor sumber; jangan menganggapnya kesalahan. ${crossTopic ? 'Pertanyaan ini SENGAJA lintas bidang: jawaban ringkas di luar ' + mapel + ' BUKAN pelanggaran selama akurat dan dihubungkan kembali ke ' + mapel + '; jangan menghapus jawaban hanya karena berbeda bidang.' : 'Tandai juga bagian yang benar-benar di luar ' + mapel + ' bila tidak relevan.'} Pilih "fix" bila ada minimal satu kesalahan fakta/angka/tahun/klaim tanpa dukungan/rumus/nomor sumber; pilih "ok" hanya bila tidak ada kesalahan berarti (issues harus kosong). Bila "ok", JANGAN menulis ulang draft: isi "final" dengan string kosong dan balas JSON sesingkat mungkin. DILARANG mengarang angka, nama, tahun, atau fakta baru di final; final wajib hanya memakai angka/fakta yang ada di DRAFT atau SUMBER, dan bila sumber kurang, pertahankan angka draft serta tulis keterbatasannya. Keluarkan HANYA JSON: {"verdict":"ok" atau "fix","issues":["..."],"final":"jawaban final lengkap yang sudah dikoreksi (pertahankan gaya, format, dan nomor sumber yang benar); kosongkan bila verdict ok"}.`;
   const first = String(firstProv || '').split('+')[0];
   /* Bila jawaban utama dari Groq, pemeriksa memakai model Groq lain (20b) agar
      tetap model kedua dan cepat; Gemini yang sedang penuh tidak menahan waktu. */
@@ -2089,7 +2123,7 @@ async function tutorHandler(req, res) {
   }
   let results = [], searchNote = '';
   if (an.needs_search && !(an.kind === 'math' && cfg.math && !an.countries.length)) {
-    const ev = await gatherEvidence(an, cfg, question, crossTopic); results = ev.results.filter(r => r.uri); if (ev.timeout) searchNote = 'pencarian terlalu lama';
+    const ev = await gatherEvidence(an, cfg, question, crossTopic, mapel, level); results = ev.results.filter(r => r.uri); if (ev.timeout) searchNote = 'pencarian terlalu lama';
   }
   let mkt = null, mktText = '';
   if (snapP && an.market && an.on_topic !== false) {
@@ -2122,7 +2156,7 @@ async function tutorHandler(req, res) {
     /* Sumber untuk pemeriksa dibuat ringkas (semua nomor tetap ada) agar
        model kedua cepat selesai dan tidak melewati batas waktu fungsi. */
     const verSrc = results.map((r, i) => `[${i + 1}] (${host(r.uri) || 'data'}${isAuth(r.uri) || r.type === 'data' ? ' ★resmi' : ''}) ${String(r.title).slice(0, 120)}: ${String(r.text || '').slice(0, r.type === 'data' ? 800 : 300)}`).join('\n') + (mktText ? '\n\nDATA PASAR TERVALIDASI:\n' + clipSmart(mktText, 7000) : '');
-    ver = await verifyDraft(mapel, an.standalone || question, verSrc, text, errs, verDl, ans.provider, crossTopic);
+    ver = await verifyDraft(mapel, an.standalone || question, verSrc, text, errs, verDl, ans.provider, crossTopic, level, levelScope(mapel, cfg, level));
     if (ver && ver.verdict === 'fix') text = ver.final;
   }
   const n = results.length;
@@ -2273,15 +2307,17 @@ async function aiStatusHandler(req, res) {
 const kurCache = new Map();
 function levelInfo(level) {
   let m;
+  if (/^(SD|SMP|SMA|SMK)$/.test(level)) return { kind: 'reguler', jenjang: level, kelas: null, fase: level === 'SD' ? 'A-C' : level === 'SMP' ? 'D' : 'E-F' };
+  if (/UTBK|SNBT/i.test(level)) return { kind: 'utbk', jenjang: 'SMA', kelas: 12, fase: 'F' };
+  if (/^TKA\b/i.test(level) && !/^TKA (SD|SMP|SMA|SMK)/.test(level)) return { kind: 'tka', jenjang: 'SMA/SMK', kelas: 12, fase: 'E-F' };
   if ((m = /^(SD|SMP|SMA|SMK) Kelas (\d+)/.exec(level))) { const k = +m[2]; return { kind: 'reguler', jenjang: m[1], kelas: k, fase: k <= 2 ? 'A' : k <= 4 ? 'B' : k <= 6 ? 'C' : k <= 9 ? 'D' : k === 10 ? 'E' : 'F' }; }
   if ((m = /^TKA (SD|SMP|SMA|SMK)/.exec(level))) return { kind: 'tka', jenjang: m[1], kelas: m[1] === 'SD' ? 6 : m[1] === 'SMP' ? 9 : 12, fase: m[1] === 'SD' ? 'C' : m[1] === 'SMP' ? 'D' : 'F' };
-  if (/UTBK|SNBT/i.test(level)) return { kind: 'utbk', jenjang: 'SMA', kelas: 12, fase: 'F' };
   return null;
 }
 function mapelQuery(mapel, info) {
   const j = info.jenjang;
-  if (mapel === 'IPA') return j === 'SD' ? 'IPAS Ilmu Pengetahuan Alam dan Sosial' : j === 'SMP' ? 'Ilmu Pengetahuan Alam (IPA)' : 'Fisika Kimia Biologi';
-  if (mapel === 'IPS') return j === 'SD' ? 'IPAS Ilmu Pengetahuan Alam dan Sosial' : j === 'SMP' ? 'Ilmu Pengetahuan Sosial (IPS)' : 'Sejarah Geografi Ekonomi Sosiologi';
+  if (mapel === 'IPA') return j === 'SD' ? 'IPAS Ilmu Pengetahuan Alam dan Sosial' : j === 'SMP' ? 'Ilmu Pengetahuan Alam (IPA)' : j === 'SMK' ? 'IPAS IPA SMK' : 'Fisika Kimia Biologi';
+  if (mapel === 'IPS') return j === 'SD' ? 'IPAS Ilmu Pengetahuan Alam dan Sosial' : j === 'SMP' ? 'Ilmu Pengetahuan Sosial (IPS)' : j === 'SMK' ? 'IPAS IPS SMK' : 'Sejarah Geografi Ekonomi Sosiologi';
   return mapel;
 }
 async function fetchPage(url) {
@@ -2296,11 +2332,11 @@ async function kurikulumHandler(req, res) {
   const b = req.body || {}, mapel = String(b.mapel || '').slice(0, 40), level = String(b.level || '').slice(0, 40), baseline = String(b.baseline || '').slice(0, 1800);
   if (!mapel || !level) return res.status(400).json({ error: 'mapel dan level wajib' });
   const info = levelInfo(level);
-  if (!info) return res.status(200).json({ ok: false, reason: 'Tingkat ini bukan jenjang kurikulum sekolah (SD/SMP/SMA, TKA, UTBK).' });
+  if (!info) return res.status(200).json({ ok: false, reason: 'Tingkat ini bukan jenjang kurikulum sekolah (SD/SMP/SMA/SMK, TKA, UTBK).' });
   const ck = mapel + '|' + level, c = kurCache.get(ck);
   if (c && Date.now() - c.t < 12 * 3600000 && !b.force) return res.status(200).json({ ...c.v, cached: true });
   const t0 = Date.now(), dl = t0 + 52000, errs = [], yr = new Date().getFullYear(), mq = mapelQuery(mapel, info) + (info.jenjang === 'SMK' ? ' SMK kompetensi keahlian' : '');
-  const qs = info.kind === 'reguler' ? [`Capaian Pembelajaran ${mq} Fase ${info.fase} Kurikulum Merdeka ${yr}`, `${mq} kelas ${info.kelas} tujuan pembelajaran materi Kurikulum Merdeka terbaru`]
+  const qs = info.kind === 'reguler' ? [`Capaian Pembelajaran ${mq} Fase ${info.fase} Kurikulum Merdeka ${yr}`, `${mq} ${info.kelas ? 'kelas ' + info.kelas + ' ' : ''}Fase ${info.fase} tujuan pembelajaran materi Kurikulum Merdeka terbaru`]
     : info.kind === 'tka' ? [`kisi-kisi TKA ${info.jenjang} ${mq} ${yr} Tes Kemampuan Akademik`, `Tes Kemampuan Akademik ${info.jenjang} cakupan materi ${mq} ${yr}`]
     : [`kisi-kisi UTBK SNBT ${yr} ${mq}`, `materi UTBK SNBT ${yr} ${mq} subtes`];
   const all = await Promise.race([Promise.all(qs.map(q => searchAll(q, 'kurikulum', { gl: 'id', hl: 'id' }).then(r => r.results || []).catch(() => []))), new Promise(r => setTimeout(() => r(null), 20000))]);

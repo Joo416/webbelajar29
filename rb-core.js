@@ -1041,7 +1041,8 @@ async function pTutor() {
   const verSel = '<div><label>Pemeriksaan jawaban</label><div class="rb-pill y" style="min-height:38px;width:100%;justify-content:center">🔎 Selalu teliti (cari sumber + periksa silang)</div></div>';
   /* Pelajaran spesial memakai kerangka ilmu, bukan jenjang sekolah: pilihan
      tingkat (SD/SMP/SMA) tidak relevan dan server mengabaikannya. */
-  const lvSel = (trade || special) ? '' : '<div><label>Tingkat penjelasan</label><select onchange="tlvSet18(this.value)">' + (typeof LV18 !== 'undefined' ? LV18 : ['SD', 'SMP', 'SMA', 'TKA / UTBK', 'Umum']).map(function (x) { return '<option ' + (x === lv ? 'selected' : '') + '>' + rb26Safe(x) + '</option>'; }).join('') + '</select></div>';
+  /* Psikologi & Sosiologi memakai kerangka ilmu sendiri (tanpa pilihan jenjang); Trading juga tanpa jenjang. Mapel lain mendapat pilihan SD, SMP, SMA, SMK, TKA/UTBK, Umum. */
+  const lvSel = (trade || special) ? '' : '<div><label>Tingkat penjelasan</label><select onchange="tlvSet18(this.value)">' + (typeof LV18 !== 'undefined' ? LV18 : ['SD', 'SMP', 'SMA', 'SMK', 'TKA / UTBK', 'Umum']).map(function (x) { return '<option ' + (x === lv ? 'selected' : '') + '>' + rb26Safe(x) + '</option>'; }).join('') + '</select></div>';
   const alch = trade ? '<button class="btn alt" style="margin-top:8px" onclick="S.tab=\'alchemist\';home()">📘 Buka materi Strategi Alchemist</button>' : '';
   $('pane').innerHTML = '<div class="card"><h3>💬 Tutor ' + rb26Safe(S.mapel) + '</h3>'
     + '<div class="rb-focus"><span class="chip">🎯 Fokus: ' + rb26Safe(S.mapel) + '</span><span class="chip">🧠 Analisis mendalam</span><span class="chip">📚 Materi + bank soal</span><span class="chip">🌍 Data global resmi</span><span class="chip">🔎 Selalu diperiksa silang</span></div>'

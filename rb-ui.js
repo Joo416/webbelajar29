@@ -168,7 +168,7 @@ var RB_GUIDE = [
   ['tutor', ' Tutor & pembantu',
     '<h3>Cara kerja</h3><ul>'
     + '<li>Tutor hanya membahas mapel yang dipilih. Di Trading, ia membahas konsep, sesi, dan strategi — bukan sinyal.</li>'
-    + '<li>Atur <b>tingkat penjelasan</b> (SD sampai Umum) dan <b>pemeriksaan jawaban</b> (teliti/cepat).</li>'
+    + '<li>Atur <b>tingkat penjelasan</b> (SD, SMP, SMA, SMK, TKA/UTBK, sampai Umum) dan <b>pemeriksaan jawaban</b> (teliti/cepat).</li>'
     + '<li>Tombol cepat: <b>Ringkas materi</b>, <b>Contoh soal</b>, <b>Langkah penyelesaian</b>.</li></ul>'
     + '<h3>Jika server belum aktif</h3><ul>'
     + '<li>Tutor tetap menjawab dari materi dan bank soal di aplikasi (badge <b>Tutor lokal</b>).</li>'

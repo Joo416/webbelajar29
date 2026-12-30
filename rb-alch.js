@@ -1353,8 +1353,7 @@ function pAlchemist() {
     + '</div><div class="ring" style="--p:100"><div class="ring-in"><b>' + total + '</b><span>modul</span></div></div></div></div>'
     + '<div class="rb-achg">' + groups + '</div>'
     + '<div class="stabs" style="margin-bottom:12px">' + tabs + '</div>'
-    + '<div>' + body + '</div>'
-    + '<div class="card"><h3>⚠️ Batas &amp; etika</h3><div class="rb-note">Materi ini edukasi, bukan sinyal atau saran finansial. Tidak ada strategi yang selalu benar: setiap level bisa gagal. Uji di akun demo, catat di jurnal, dan batasi risiko per trade. Sumber konsep: material publik MSNR/Alchemist, ICT/SMC, Candle Range Theory, dan Quasimodo.</div></div>';
+    + '<div>' + body + '</div>';
   if (ALCH.tab === 'kalkulator' && typeof alCalc === 'function') setTimeout(alCalc, 0);
   alTermMount();
 }

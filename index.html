@@ -1438,7 +1438,7 @@ function catFor(){
   return({'Matematika':'matematika','IPA':'sains','IPS':'ips','Bahasa Inggris':'inggris','Bahasa Indonesia':'indonesia'}[S.mapel])||(isUmum()?'umum':'sekolah');
 }
 // ✏️ [TEKS BISA DIUBAH] Daftar teks LV18: Pilihan tingkat penjelasan tutor sekolah.
-const LV18=['SD','SMP','SMA','TKA / UTBK','Umum'];
+const LV18=['SD','SMP','SMA','SMK','TKA / UTBK','Umum'];
 const tutorLevel18=()=>{try{const v=localStorage.getItem('tlv18');return LV18.includes(v)?v:'SMA'}catch(e){return'SMA'}};
 /* Tutor selalu teliti: tidak ada lagi mode cepat. Setiap jawaban dicari dari
    sumber tepercaya lalu diperiksa silang model kedua. */
@@ -2409,10 +2409,10 @@ input,select,textarea{background:var(--field)}
 <script src="bahasa-jp-grammar.js?v=20261121a"></script>
 <script src="bahasa.js?v=20261223a"></script>
 <script src="rb-math.js?v=20261201c"></script>
-<script src="rb-core.js?v=20261230c"></script>
+<script src="rb-core.js?v=20261230d"></script>
 <script src="rb-content.js?v=20261230c"></script>
-<script src="rb-ui.js?v=20261230c"></script>
-<script src="rb-alch.js?v=20261220a"></script>
+<script src="rb-ui.js?v=20261230d"></script>
+<script src="rb-alch.js?v=20261230d"></script>
 <script src="rb-alch-live.js?v=20261220a"></script>
 <script src="rb-admin.js?v=20261130f"></script>
 <script src="rb-fav.js?v=20261223a"></script>
