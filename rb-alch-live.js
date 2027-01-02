@@ -892,18 +892,26 @@
   function liveHtml(i, t, tc, a, rows, opts) {
     opts = opts || {};
     const modal = opts.mode === 'modal', tf = tc.tfKey || 'M15';
-    const where = (a.marks || []).slice(0, 4).map((m, k) => {
-      const price = m.kind === 'zone' ? f(m.p1) + '–' + f(m.p2) : f(m.p);
-      const at = rows[m.i] ? tm(rows[m.i].t) : '—';
-      return '<span class="rb-live-mk"><b>' + (k + 1) + '</b> ' + alEsc(m.label) + ' ' + price + ' <span class="mut">(' + alEsc(at) + ')</span></span>';
-    }).join('');
-    return '<div class="rb-live' + (modal ? ' rb-live-modal' : '') + '">'
-      + '<div class="rb-live-top"><span class="rb-pill ' + (a.found ? 'g' : '') + '">' + (a.concept ? '📘 Bukan pola chart' : a.timeRule ? (a.found ? '🗓️ Jendela waktu' : '🗓️ Aturan waktu') : a.found ? '✅ Penanda terdeteksi' : a.proxy ? '👁️ Data pembanding terpisah' : '👁️ Area pantau') + '</span><span class="small mut">' + alEsc(tf) + ' · ' + (rows.length || 0) + ' candle · sampai ' + alEsc(tm(a.at)) + '</span></div>'
-      + '<div class="rb-live-chart">' + svg(rows, a, { h: modal ? 340 : 190, bars: modal ? 110 : 64, mini: !modal }) + '</div>'
-      + '<div class="rb-live-why"><b>Di mana:</b> ' + where + '<br><b>Kenapa di situ:</b> ' + alEsc(a.why) + '</div>'
+    const marks = (a.marks || []).slice(0, 4);
+    const marksHtml = marks.length
+      ? '<div class="rb-live-marks">' + marks.map(function (m, k) {
+          const price = m.kind === 'zone' ? f(m.p1) + '–' + f(m.p2) : f(m.p);
+          const at = rows[m.i] ? tm(rows[m.i].t) : '—';
+          return '<span class="rb-live-mk"><i class="rb-live-n">' + (k + 1) + '</i><span class="rb-live-mkl"><span>' + alEsc(m.label) + ' — <b class="rb-live-px">' + alEsc(price) + '</b></span><span class="rb-live-mki">' + alEsc(at) + '</span></span></span>';
+        }).join('') + '</div>'
+      : '<p class="rb-live-text mut">Belum ada penanda harga yang terdeteksi pada candle ini.</p>';
+    const ztitle = t[0] + ' — XAUUSD ' + tf;
+    return '<div class="rb-livebox' + (modal ? ' rb-live-modal' : '') + '">'
+      + '<div class="rb-live-top"><span class="rb-pill ' + (a.found ? 'g' : '') + '">' + (a.concept ? '📘 Bukan pola chart' : a.timeRule ? (a.found ? '🗓️ Jendela waktu' : '🗓️ Aturan waktu') : a.found ? '✅ Penanda terdeteksi' : a.proxy ? '👁️ Data pembanding terpisah' : '👁️ Area pantau') + '</span><span class="rb-live-meta">' + alEsc(tf) + ' · ' + (rows.length || 0) + ' candle · sampai ' + alEsc(tm(a.at)) + '</span></div>'
+      + '<div class="rb-live-chart" data-zoom-title="' + alEsc(ztitle) + '">' + svg(rows, a, { h: modal ? 340 : 190, bars: modal ? 110 : 64, mini: !modal }) + '</div>'
+      + '<div class="rb-chart-tools"><button type="button" class="x rb-zoom-btn" onclick="alZoomChart(this)">🔍 Zoom chart HD</button><span class="small mut">Klik chart atau tombol ini untuk zoom dan menggeser.</span></div>'
+      + '<div class="rb-live-why">'
+      + '<div class="rb-live-row"><div class="rb-live-k">📍 Di mana</div>' + marksHtml + '</div>'
+      + '<div class="rb-live-row"><div class="rb-live-k">💡 Kenapa di situ</div><p class="rb-live-text">' + alEsc(a.why) + '</p></div>'
+      + '</div>'
       + (modal ? '<div class="rb-term-img" data-alch-img="' + alEsc(t[0]) + '"><div class="small mut">Memuat gambar referensi ' + alEsc(t[0]) + ' dari situs tepercaya…</div></div>' : '')
-      + (modal ? '<div class="rb-live-rule"><b>Aturan deteksi:</b> ' + alEsc(a.rule) + '</div><div class="rb-live-rule"><b>Invalidasi:</b> ' + alEsc(a.invalid) + '</div><div class="rb-live-rule"><b>Cek di TradingView:</b> ' + alEsc(a.check) + '</div>' : '')
-      + '<div class="rb-live-src">' + alEsc('TradingView · FOREXCOM:XAUUSD · ' + tf) + ' · hanya candle yang sudah close; digambar ulang agar koordinat penanda presisi, bukan screenshot.' + (a.example ? ' Angka risiko ini contoh penerapan, bukan sinyal.' : '') + (a.proxy ? ' Tidak ada data pembanding di endpoint ini; tidak ada klaim divergensi.' : '') + (a.concept ? ' Istilah meta/psikologi tidak punya bentuk chart tunggal.' : '') + (a.timeRule ? ' Ini aturan waktu, bukan level harga.' : '') + '</div>'
+      + (modal ? '<div class="rb-live-rule"><b>Aturan deteksi</b>' + alEsc(a.rule) + '</div><div class="rb-live-rule"><b>Invalidasi</b>' + alEsc(a.invalid) + '</div><div class="rb-live-rule"><b>Cek di TradingView</b>' + alEsc(a.check) + '</div>' : '')
+      + '<div class="rb-live-src"><b>Sumber data:</b> ' + alEsc('TradingView · FOREXCOM:XAUUSD · ' + tf) + '. Hanya candle yang sudah close; digambar ulang agar koordinat penanda presisi, bukan screenshot.' + (a.example ? ' Angka risiko ini contoh penerapan, bukan sinyal.' : '') + (a.proxy ? ' Tidak ada data pembanding di endpoint ini; tidak ada klaim divergensi.' : '') + (a.concept ? ' Istilah meta/psikologi tidak punya bentuk chart tunggal.' : '') + (a.timeRule ? ' Ini aturan waktu, bukan level harga.' : '') + '</div>'
       + (modal ? '' : '<button class="x rb-live-btn" type="button" onclick="alTermChart(' + i + ')">🔎 Chart besar + TradingView</button>')
       + '</div>';
   }
@@ -1005,8 +1013,8 @@
       if (!src) return '';
       const page = /^https?:\/\//i.test(String(x.page || '')) ? String(x.page) : '';
       const srcHost = x.source || (page ? page.replace(/^https?:\/\/(www\.)?/i, '').split('/')[0] : 'sumber tepercaya');
-      return '<figure class="rb-term-shot"><a href="' + alEsc(page || src) + '" target="_blank" rel="noopener noreferrer"><img src="' + alEsc(src) + '" alt="' + alEsc((x.title ? x.title + ' — ' : '') + term) + '" loading="lazy" referrerpolicy="no-referrer" onerror="alImgFail(this)"></a>'
-        + '<figcaption><b>' + alEsc(term) + '</b> · ' + alEsc(srcHost) + (x.title ? ' — ' + alEsc(String(x.title).slice(0, 90)) : '') + '</figcaption></figure>';
+      return '<figure class="rb-term-shot"><button type="button" class="rb-term-shot-open" onclick="alZoomMedia(this)" aria-label="Zoom gambar referensi ' + alEsc(term) + '" title="Klik untuk zoom HD"><img src="' + alEsc(src) + '" alt="' + alEsc((x.title ? x.title + ' — ' : '') + term) + '" loading="lazy" referrerpolicy="no-referrer" onerror="alImgFail(this)"></button>'
+        + '<figcaption><b>' + alEsc(term) + '</b> · ' + alEsc(srcHost) + (x.title ? ' — ' + alEsc(String(x.title).slice(0, 90)) : '') + (page ? ' <a class="rb-term-srclink" href="' + alEsc(page) + '" target="_blank" rel="noopener noreferrer">Sumber ↗</a>' : '') + '</figcaption></figure>';
     }).filter(Boolean);
     if (!figs.length) return '<div class="small mut rb-term-img-fb">' + IMG_FB + '</div>';
     return '<div class="rb-term-shots">' + figs.join('') + '</div>';
@@ -1133,6 +1141,211 @@
     renderModal();
   }
 
+  /* ---------- Zoom HD untuk gambar referensi dan chart SVG ---------- */
+  const ZOOM = { scale: 1, x: 0, y: 0, min: 0.5, max: 10, title: '', last: null, drag: null, pointers: new Map(), pinch: null };
+  let ZOOM_BOUND = false, ZOOM_DOC_BOUND = false;
+  function zoomEls() {
+    let root = document.getElementById('rbZoom');
+    if (root) return root;
+    root = document.createElement('div');
+    root.id = 'rbZoom';
+    root.className = 'rb-zoom';
+    root.hidden = true;
+    root.setAttribute('role', 'dialog');
+    root.setAttribute('aria-modal', 'true');
+    root.setAttribute('aria-label', 'Zoom gambar HD');
+    root.innerHTML = '<div class="rb-zoom-panel">'
+      + '<div class="rb-zoom-bar"><div class="rb-zoom-title" id="rbZoomTitle">Zoom</div><div class="rb-zoom-actions">'
+      + '<button type="button" class="x" onclick="alZoomStep(-1)" aria-label="Perkecil">−</button>'
+      + '<span class="rb-zoom-pct" id="rbZoomPct">100%</span>'
+      + '<button type="button" class="x" onclick="alZoomStep(1)" aria-label="Perbesar">+</button>'
+      + '<button type="button" class="x" onclick="alZoomReset()">100%</button>'
+      + '<a class="rb-zoom-src" id="rbZoomSrc" href="#" target="_blank" rel="noopener noreferrer" hidden>Sumber ↗</a>'
+      + '<button type="button" class="x rb-zoom-close" onclick="alZoomClose()" aria-label="Tutup zoom">✕</button>'
+      + '</div></div>'
+      + '<div class="rb-zoom-stage" id="rbZoomStage"><div class="rb-zoom-canvas" id="rbZoomCanvas"></div></div>'
+      + '<div class="rb-zoom-hint">Gunakan tombol + / −, roda mouse, atau ketuk dua kali untuk zoom. Geser gambar untuk melihat bagian lain. Tekan Esc untuk menutup.</div>'
+      + '</div>';
+    root.addEventListener('click', function (e) { if (e.target === root) zoomClose(); });
+    document.body.appendChild(root);
+    bindZoomEvents(root);
+    return root;
+  }
+  function zoomApply() {
+    const canvas = document.getElementById('rbZoomCanvas'); if (!canvas) return;
+    canvas.style.transform = 'translate(' + ZOOM.x + 'px,' + ZOOM.y + 'px) scale(' + ZOOM.scale + ')';
+    const pct = document.getElementById('rbZoomPct'); if (pct) pct.textContent = Math.round(ZOOM.scale * 100) + '%';
+  }
+  function zoomSet(next, ax, ay) {
+    const s0 = ZOOM.scale, s1 = Math.max(ZOOM.min, Math.min(ZOOM.max, next));
+    if (s1 === s0) return;
+    ax = Number(ax) || 0; ay = Number(ay) || 0;
+    ZOOM.x = ax - (ax - ZOOM.x) * (s1 / s0);
+    ZOOM.y = ay - (ay - ZOOM.y) * (s1 / s0);
+    ZOOM.scale = s1;
+    const lim = Math.max(240, (window.innerWidth || 1000) * (s1 > 1 ? 1 : 0.6));
+    ZOOM.x = Math.max(-lim, Math.min(lim, ZOOM.x));
+    ZOOM.y = Math.max(-lim, Math.min(lim, ZOOM.y));
+    zoomApply();
+  }
+  function zoomStep(d) { zoomSet(ZOOM.scale * (d > 0 ? 1.35 : 1 / 1.35)); }
+  function zoomReset() { ZOOM.scale = 1; ZOOM.x = 0; ZOOM.y = 0; zoomApply(); }
+  function zoomClose() {
+    const root = document.getElementById('rbZoom');
+    if (root) root.hidden = true;
+    const c = document.getElementById('rbZoomCanvas'); if (c) c.innerHTML = '';
+    document.body.classList.remove('rb-zoom-open');
+    ZOOM.pointers.clear(); ZOOM.pinch = null; ZOOM.drag = null;
+    if (ZOOM.last && typeof ZOOM.last.focus === 'function') { try { ZOOM.last.focus(); } catch (e) { } }
+    ZOOM.last = null;
+  }
+  function zoomOpen(kind, source, title, page) {
+    if (!source) return;
+    const root = zoomEls();
+    ZOOM.last = document.activeElement;
+    ZOOM.scale = 1; ZOOM.x = 0; ZOOM.y = 0;
+    ZOOM.title = title || 'Zoom HD';
+    const tEl = document.getElementById('rbZoomTitle'); if (tEl) tEl.textContent = ZOOM.title;
+    const srcEl = document.getElementById('rbZoomSrc');
+    if (srcEl) {
+      if (/^https?:\/\//i.test(String(page || ''))) { srcEl.href = page; srcEl.hidden = false; }
+      else { srcEl.hidden = true; srcEl.removeAttribute('href'); }
+    }
+    const canvas = document.getElementById('rbZoomCanvas'); if (!canvas) return;
+    canvas.innerHTML = '';
+    if (kind === 'svg') {
+      const vb = source.viewBox && source.viewBox.baseVal;
+      const w = (vb && vb.width) || 960, h = (vb && vb.height) || 460;
+      const clone = source.cloneNode(true);
+      clone.removeAttribute('id');
+      clone.setAttribute('width', String(Math.round(w)));
+      clone.setAttribute('height', String(Math.round(h)));
+      canvas.appendChild(clone);
+    } else {
+      const img = document.createElement('img');
+      img.src = source.currentSrc || source.src || '';
+      img.alt = source.alt || ZOOM.title;
+      img.draggable = false;
+      canvas.appendChild(img);
+    }
+    root.hidden = false;
+    document.body.classList.add('rb-zoom-open');
+    zoomApply();
+    const closeBtn = root.querySelector('.rb-zoom-close'); if (closeBtn) { try { closeBtn.focus(); } catch (e) { } }
+  }
+  function zoomMedia(btn) {
+    if (!btn || btn.nodeType !== 1) return;
+    const img = btn.tagName === 'IMG' ? btn : btn.querySelector('img');
+    if (!img) return;
+    const fig = btn.closest('figure');
+    const link = fig ? fig.querySelector('.rb-term-srclink') : null;
+    const cap = fig ? fig.querySelector('figcaption b') : null;
+    zoomOpen('img', img, (cap ? cap.textContent + ' · ' : '') + (img.alt || 'Gambar referensi'), link ? link.getAttribute('href') : '');
+  }
+  function zoomChart(target) {
+    if (!target || target.nodeType !== 1) return;
+    const directSvg = target.tagName && String(target.tagName).toLowerCase() === 'svg' ? target : null;
+    const scope = directSvg
+      ? (directSvg.closest('.rb-term-chart-wrap') || directSvg.closest('.rb-chart-wrap') || directSvg.closest('.rb-livebox') || directSvg.closest('.rb-chart-sheet') || directSvg.parentNode)
+      : (target.closest('.rb-term-chart-wrap') || target.closest('.rb-chart-wrap') || target.closest('.rb-livebox') || target.closest('.rb-chart-sheet') || target.parentNode);
+    if (!scope) return;
+    const holder = scope.querySelector('.rb-term-chart');
+    if (holder && !holder.querySelector('svg') && typeof alTermDraw === 'function') alTermDraw(holder);
+    const svgEl = directSvg || scope.querySelector('.rb-term-chart svg') || scope.querySelector('.rb-chart-holder svg') || scope.querySelector('.rb-live-chart svg') || (holder ? holder.querySelector('svg') : null);
+    if (!svgEl) return;
+    const chartBox = svgEl.closest('[data-zoom-title]');
+    const title = (chartBox && chartBox.getAttribute('data-zoom-title')) || (svgEl.getAttribute && svgEl.getAttribute('aria-label')) || (target.getAttribute && target.getAttribute('data-zoom-title')) || 'Chart XAUUSD (HD)';
+    const page = target.closest && target.closest('.rb-term-chart-wrap') ? '' : 'https://www.tradingview.com/chart/?symbol=FOREXCOM%3AXAUUSD';
+    zoomOpen('svg', svgEl, title, page);
+  }
+  function bindZoomEvents(root) {
+    if (ZOOM_BOUND) return;
+    ZOOM_BOUND = true;
+    const stage = root.querySelector('#rbZoomStage');
+    if (stage) {
+      stage.addEventListener('wheel', function (e) {
+        e.preventDefault();
+        const r = stage.getBoundingClientRect();
+        zoomSet(ZOOM.scale * (e.deltaY < 0 ? 1.15 : 1 / 1.15), e.clientX - (r.left + r.width / 2), e.clientY - (r.top + r.height / 2));
+      }, { passive: false });
+      stage.addEventListener('dblclick', function (e) {
+        e.preventDefault();
+        const r = stage.getBoundingClientRect();
+        if (ZOOM.scale > 1.05) zoomReset(); else zoomSet(2.4, e.clientX - (r.left + r.width / 2), e.clientY - (r.top + r.height / 2));
+      });
+      stage.addEventListener('pointerdown', function (e) {
+        if (e.button != null && e.button !== 0) return;
+        ZOOM.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        try { stage.setPointerCapture(e.pointerId); } catch (err) { }
+        if (ZOOM.pointers.size === 1) {
+          ZOOM.drag = { sx: e.clientX, sy: e.clientY, ox: ZOOM.x, oy: ZOOM.y };
+          stage.classList.add('drag');
+        } else if (ZOOM.pointers.size === 2) {
+          const pts = Array.from(ZOOM.pointers.values());
+          ZOOM.pinch = { d: Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y), s: ZOOM.scale, ox: ZOOM.x, oy: ZOOM.y };
+          ZOOM.drag = null;
+        }
+      });
+      stage.addEventListener('pointermove', function (e) {
+        if (!ZOOM.pointers.has(e.pointerId)) return;
+        ZOOM.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        if (ZOOM.pointers.size === 2 && ZOOM.pinch) {
+          const pts = Array.from(ZOOM.pointers.values());
+          const d = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+          if (!ZOOM.pinch.d) return;
+          ZOOM.scale = Math.max(ZOOM.min, Math.min(ZOOM.max, ZOOM.pinch.s * (d / ZOOM.pinch.d)));
+          ZOOM.x = ZOOM.pinch.ox; ZOOM.y = ZOOM.pinch.oy;
+          zoomApply();
+        } else if (ZOOM.drag) {
+          ZOOM.x = ZOOM.drag.ox + (e.clientX - ZOOM.drag.sx);
+          ZOOM.y = ZOOM.drag.oy + (e.clientY - ZOOM.drag.sy);
+          zoomApply();
+        }
+      });
+      const endPtr = function (e) {
+        ZOOM.pointers.delete(e.pointerId);
+        if (ZOOM.pointers.size < 2) ZOOM.pinch = null;
+        if (!ZOOM.pointers.size) { ZOOM.drag = null; stage.classList.remove('drag'); }
+        else { const rest = Array.from(ZOOM.pointers.values())[0]; if (rest) ZOOM.drag = { sx: rest.x, sy: rest.y, ox: ZOOM.x, oy: ZOOM.y }; }
+      };
+      stage.addEventListener('pointerup', endPtr);
+      stage.addEventListener('pointercancel', endPtr);
+      stage.addEventListener('lostpointercapture', function (e) { if (ZOOM.pointers.has(e.pointerId)) endPtr(e); });
+    }
+  }
+  function bindZoomDoc() {
+    if (ZOOM_DOC_BOUND) return;
+    ZOOM_DOC_BOUND = true;
+    document.addEventListener('keydown', function (e) {
+      const rootEl = document.getElementById('rbZoom');
+      if (!rootEl || rootEl.hidden) return;
+      if (e.key === 'Escape') { e.preventDefault(); zoomClose(); }
+      else if (e.key === '+' || e.key === '=') { e.preventDefault(); zoomStep(1); }
+      else if (e.key === '-' || e.key === '_') { e.preventDefault(); zoomStep(-1); }
+      else if (e.key === '0') { e.preventDefault(); zoomReset(); }
+      else if (e.key === 'ArrowLeft') { ZOOM.x += 40; zoomApply(); }
+      else if (e.key === 'ArrowRight') { ZOOM.x -= 40; zoomApply(); }
+      else if (e.key === 'ArrowUp') { ZOOM.y += 40; zoomApply(); }
+      else if (e.key === 'ArrowDown') { ZOOM.y -= 40; zoomApply(); }
+    });
+    /* Klik langsung pada chart SVG atau gambar untuk membuka zoom HD. */
+    document.addEventListener('click', function (e) {
+      if (!e.target || !e.target.closest) return;
+      const rootEl = document.getElementById('rbZoom');
+      if (rootEl && !rootEl.hidden) return;
+      const svgEl = e.target.closest('.rb-term-chart svg, .rb-live-chart svg, .rb-chart-holder svg, .rb-alch-body svg.rb-chart');
+      if (svgEl) {
+        if (e.target.closest('a, button')) return;
+        e.preventDefault();
+        zoomChart(svgEl);
+        return;
+      }
+      const img = e.target.closest('.rb-term-photo > img');
+      if (img) { e.preventDefault(); zoomMedia(img); }
+    });
+  }
+  bindZoomDoc();
+
   window.alLivePaint = paint;
   window.alImgPaint = paintImg;
   window.alImgFail = imgFail;
@@ -1140,6 +1353,12 @@
   window.alLiveSlotHtml = slotHtml;
   window.alTermTf = setTf;
   window.alTermChart = open;
+  window.alZoomChart = zoomChart;
+  window.alZoomMedia = zoomMedia;
+  window.alZoomStep = zoomStep;
+  window.alZoomReset = zoomReset;
+  window.alZoomClose = zoomClose;
+  window.alZoomOpen = zoomOpen;
   window.__alchTest = {
     alTermAnalysis: analysis, alLiveSvg: svg, alLiveHtml: liveHtml,
     alLiveSlotHtml: slotHtml, alTfKey: tfKeyOf, alLoadRows: loadRows,

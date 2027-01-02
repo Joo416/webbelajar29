@@ -505,7 +505,7 @@ function alCaseHtml() {
   if (n === 2) {
     return head + '<div class="card"><h3>Bearish: sapuan high lalu distribusi</h3>'
       + '<div class="rb-note">Skenario pada XAUUSD H1 dalam range D1. Storyline bearish setelah gagal bertahan di atas high.</div>'
-      + alBearSvg()
+      + alChartBox(alBearSvg(), 'Studi kasus bearish: range → sapuan high → MSS bearish → FVG → target')
       + alSteps([
         ['Konteks', 'D1 berada di premium range dan gagal membuat close di atas high sebelumnya.'],
         ['Sapuan', 'Harga menyapu high range, tetapi close kembali di dalam range.'],
@@ -1057,10 +1057,17 @@ function alSvgFor(key) {
 function alCaseSvg(key) {
   return '<div class="rb-term-chart">' + alSvgFor(key) + '</div>';
 }
+/* Bungkus chart SVG mandiri (skema alur / studi kasus) agar bisa di-zoom HD. */
+function alChartBox(svgHtml, title) {
+  return '<div class="rb-chart-wrap"><div class="rb-chart-holder" data-zoom-title="' + alEsc(title || 'Chart XAUUSD') + '">' + svgHtml + '</div>'
+    + '<div class="rb-chart-tools"><button type="button" class="x rb-zoom-btn" onclick="alZoomChart(this)">🔍 Zoom chart HD</button><span class="small mut">Klik chart atau tombol ini untuk zoom dan menggeser.</span></div></div>';
+}
 /* Tab Istilah memuat 18 chart. Placeholder dulu; SVG baru dibuat saat
    section-nya terlihat sehingga tab tetap ringan. */
 function alCaseChartSlot(key) {
-  return '<div class="rb-term-chart" data-alch-chart="' + alEsc(key) + '" aria-busy="true"></div>';
+  const c = ALCH_CHART_CASES[key] || ALCH_CHART_CASES.sweep;
+  return '<div class="rb-term-chart-wrap"><div class="rb-term-chart" data-alch-chart="' + alEsc(key) + '" data-zoom-title="' + alEsc(c.title) + '" aria-busy="true"></div>'
+    + '<div class="rb-chart-tools"><button type="button" class="x rb-zoom-btn" onclick="alZoomChart(this)">🔍 Zoom chart HD</button><span class="small mut">Klik chart atau tombol ini untuk zoom dan menggeser.</span></div></div>';
 }
 let ALCH_CHART_TICK = 0, ALCH_CHART_BOUND = false, ALCH_CHART_POLL = 0;
 function alTermDraw(el) {
@@ -1131,7 +1138,7 @@ function alEntryGuideHtml() {
   ];
   return '<div class="card"><div class="rb-card-head"><h3>🧩 Gabungkan semua istilah → satu entry valid</h3><span class="rb-pill">Alchemist</span></div>'
     + '<div class="rb-note">Urutan ini dipakai saat menyusun sinyal: <b>arah dulu, level kedua, entry terakhir</b>. Timeframe kecil hanya mempertajam entry; tidak boleh melawan bias D1/H4.</div>'
-    + ALCH_SVG.flow()
+    + alChartBox(ALCH_SVG.flow(), 'Alur gabungan: arah → POI → sweep → MSS → FVG → LIMIT')
     + alSteps(steps)
     + '<div class="rb-term-rules">' + rules.map(function (r) { return '<div class="rb-term-rule"><b>' + alEsc(r[0]) + '</b>' + alEsc(r[1]) + '</div>'; }).join('') + '</div>'
     + '<div class="rb-callout warn" style="margin-top:10px"><b>Aturan entry paling penting:</b> LIMIT di 50% FVG atau proximal OB, SL 30 pip di luar struktur, TP2 ≥200 pip. Jika invalidasi struktur lebih jauh dari 30 pip, jangan paksakan — tunggu entry yang lebih dekat.</div></div>';
@@ -1150,7 +1157,7 @@ function alRealChartsHtml() {
     ['FVG', 'Fair Value Gap / FVG', 'Gambar referensi: celah tiga candle akibat displacement — magnet retest dan zona entry 50% (CE).']
   ];
   return '<div class="card"><div class="rb-card-head"><h3>📸 Gambar istilah dari situs tepercaya</h3><span class="rb-pill">referensi nyata</span></div>'
-    + '<div class="rb-note">Gambar diambil dari situs sumber yang terpasang di app (TradingView, Investopedia, BabyPips, CME, Gold.org, LBMA, Wikipedia). Klik gambar untuk membuka halaman sumbernya. Bila gambar tidak bisa dimuat, chart candle XAUUSD nyata di tiap istilah tetap ditampilkan.</div>'
+    + '<div class="rb-note">Gambar diambil dari situs sumber yang terpasang di app (TradingView, Investopedia, BabyPips, CME, Gold.org, LBMA, Wikipedia). <b>Klik gambar untuk zoom HD</b>; tautan <b>Sumber ↗</b> di keterangan membuka halaman aslinya. Bila gambar tidak bisa dimuat, chart candle XAUUSD nyata di tiap istilah tetap ditampilkan.</div>'
     + '<div class="rb-term-gallery">' + figures.map(function (f) {
       return '<figure class="rb-term-photo">' + alImgSlotHtml(f[0], f[1]) + '<figcaption><b>' + alEsc(f[1]) + '</b><br>' + f[2] + '</figcaption></figure>';
     }).join('') + '</div></div>';
@@ -1185,13 +1192,14 @@ function alTermsHtml() {
       + '<div class="rb-callout warn" style="margin-top:6px"><b>Invalidasi:</b> ' + alEsc(c.invalid) + '</div>'
       + '<div class="rb-terms">' + rows.map(function (r) {
         const t = r.t, tc = alTermCase(t);
-        return '<div class="rb-term"><span class="rb-term-abbr">' + alEsc(t[1]) + '</span><b>' + alEsc(t[0]) + '</b>'
-          + '<p>' + alEsc(t[2]) + '</p><div class="rb-term-use"><b>Dipakai:</b> ' + alEsc(t[3]) + '</div>'
-          + '<div class="small mut" style="margin-top:4px"><b>TF:</b> ' + alEsc(tc.tf) + '</div>'
+        return '<div class="rb-term"><div class="rb-term-head"><span class="rb-term-abbr">' + alEsc(t[1]) + '</span><b class="rb-term-name">' + alEsc(t[0]) + '</b></div>'
+          + '<p class="rb-term-def">' + alEsc(t[2]) + '</p>'
+          + '<div class="rb-term-meta"><span class="rb-term-k">Dipakai</span><span>' + alEsc(t[3]) + '</span></div>'
+          + '<div class="rb-term-meta"><span class="rb-term-k">Timeframe</span><span>' + alEsc(tc.tf) + '</span></div>'
           + (typeof alLiveSlotHtml === 'function' ? alLiveSlotHtml(r.i, t, tc) : '')
-          + '<button type="button" class="x" style="margin-top:8px" onclick="alTermChart(' + r.i + ')">🔎 Chart besar + TradingView</button></div>';
+          + '<button type="button" class="x rb-term-open" onclick="alTermChart(' + r.i + ')">🔎 Chart besar + TradingView</button></div>';
       }).join('') + '</div>'
-      + '<button class="x" type="button" style="margin-top:8px" onclick="alTermChart(' + first + ')">📈 Buka chart real-time kelompok ini</button>'
+      + '<div class="rb-chart-tools"><button class="x rb-group-open" type="button" onclick="alTermChart(' + first + ')">📈 Buka chart real-time kelompok ini</button></div>'
       + '</section>';
   }).join('');
   return alEntryGuideHtml() + alRealChartsHtml()
@@ -1244,7 +1252,12 @@ function alTermChart(i) {
   box.hidden = false;
   document.body.classList.add('rb-chart-open');
 }
-document.addEventListener('keydown', function (e) { if (e.key === 'Escape') alTermChartClose(); });
+document.addEventListener('keydown', function (e) {
+  if (e.key !== 'Escape') return;
+  const zoom = document.getElementById('rbZoom');
+  if (zoom && !zoom.hidden) return; /* biarkan overlay zoom yang menutup dirinya sendiri */
+  alTermChartClose();
+});
 
 /* ---------- peta timeframe & konfirmasi M5 ---------- */
 function alTfMapHtml() {
@@ -1353,14 +1366,14 @@ function pAlchemist() {
   const tabs = G.tabs.map(function (id) {
     return '<button type="button" class="' + (ALCH.tab === id ? 'on' : '') + '" onclick="alSet(\'' + id + '\')">' + (ALCH_LABELS[id] || id) + '</button>';
   }).join('');
-  $('pane').innerHTML = '<div class="card rb-hero-alch"><div class="rb-hero-main"><div class="rb-hero-copy">'
+  $('pane').innerHTML = '<div class="rb-alch-body"><div class="card rb-hero-alch"><div class="rb-hero-main"><div class="rb-hero-copy">'
     + '<div class="rb-eyebrow">Trading · kurikulum</div><h2> Strategi Alchemist</h2>'
     + '<div class="rb-note">Jalur lengkap dari pemula sampai mahir: dasar pasar, storyline MSNR, level, playbook entry, manajemen posisi, risiko, psikologi, backtest, dan rencana eksekusi.</div>'
     + '<div class="rb-pill-row"><span class="rb-pill y">Edukasi</span><span class="rb-pill">MSNR</span><span class="rb-pill">SMC / ICT</span><span class="rb-pill">CRT</span><span class="rb-pill">QM</span></div>'
     + '</div><div class="ring" style="--p:100"><div class="ring-in"><b>' + total + '</b><span>modul</span></div></div></div></div>'
     + '<div class="rb-achg">' + groups + '</div>'
     + '<div class="stabs" style="margin-bottom:12px">' + tabs + '</div>'
-    + '<div>' + body + '</div>';
+    + '<div>' + body + '</div></div>';
   if (ALCH.tab === 'kalkulator' && typeof alCalc === 'function') setTimeout(alCalc, 0);
   alTermMount();
 }

@@ -302,40 +302,129 @@ html [style*="color:#e8e8e8"]{color:var(--warn)!important}
 .rb-term-rule b{display:block;color:var(--tx);font-size:.88rem;margin-bottom:2px}
 .rb-term-index{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 .rb-term-index .x{font-size:.76rem}
-.rb-term-sec .rb-terms{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:8px;margin-top:10px}
+.rb-term-sec .rb-terms{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,430px),1fr));gap:12px;margin-top:12px;align-items:start}
 
 /* ==========================================================================
-   V36 — chart istilah Alchemist dari candle TradingView (penanda presisi)
+   V47 — Trading: keterbacaan, kartu istilah, chart live, zoom HD
+   Kelas root chart live diganti .rb-livebox karena .rb-live dipakai badge
+   "real time" di beranda (rb-v35/v36/v40) dan menimpa layout chart.
    ========================================================================== */
-.rb-live-slot{margin-top:8px;border:1px solid var(--line);border-radius:10px;background:var(--bg);overflow:hidden}
-.rb-live{padding:8px}
-.rb-live-slot .rb-live{padding:8px}
-.rb-live-top{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:5px}
-.rb-live-chart{border:1px solid var(--line);border-radius:8px;overflow:hidden;background:#0f172a}
-.rb-live-chart svg{display:block;width:100%;height:auto}
-.rb-live-why{font-size:.78rem;line-height:1.58;color:var(--tx-soft);margin-top:6px}
-.rb-live-why b{color:var(--tx)}
-.rb-live-mk{display:inline-block;margin:0 7px 3px 0;color:var(--tx-soft)}
-.rb-live-mk b{display:inline-block;min-width:15px;height:15px;line-height:15px;text-align:center;border-radius:50%;background:var(--b);color:#08101c;font-size:.64rem;margin-right:3px}
-.rb-live-rule{font-size:.76rem;line-height:1.55;color:var(--tx-soft);margin-top:4px;padding-left:8px;border-left:2px solid var(--line2)}
-.rb-live-rule b{color:var(--tx)}
-.rb-live-src{font-size:.7rem;line-height:1.5;color:var(--mut);margin-top:6px}
-.rb-live-btn{margin-top:7px}
-.rb-live-load{padding:10px;font-size:.78rem;color:var(--mut)}
-.rb-live-err{padding:9px;font-size:.78rem;line-height:1.55;color:var(--warn);border:1px solid rgba(255,193,7,.35);border-radius:8px;background:rgba(255,193,7,.06);margin:6px}
+.rb-alch-body{display:block;min-width:0}
+.rb-alch-body .rb-hero-alch{padding:16px}
+.rb-alch-body .rb-hero-alch h2{margin:4px 0 6px;line-height:1.25}
+.rb-alch-body .card{overflow-wrap:anywhere}
+.rb-alch-body .card h3{font-size:1.02rem;line-height:1.4;margin:0 0 10px}
+.rb-alch-body .rb-note{font-size:.86rem;line-height:1.7}
+.rb-alch-body .rb-callout,.rb-alch-body .rb-step,.rb-alch-body .rb-accordion summary,.rb-alch-body .rb-cl-item{font-size:.86rem;line-height:1.65}
+.rb-alch-body .rb-accordion > summary{padding:11px 13px;font-weight:700}
+.rb-alch-body .rb-table{font-size:.84rem;line-height:1.55}
+.rb-alch-body .rb-table th{padding:9px 10px;font-size:.7rem}
+.rb-alch-body .rb-table td{padding:9px 10px;vertical-align:top}
+.rb-alch-body .rb-achg{gap:6px}
+
+/* Kartu istilah */
+.rb-term-sec .rb-term{display:block;background:var(--field);border:1px solid var(--line);border-radius:14px;padding:14px;min-width:0;color:var(--tx-soft);overflow-wrap:anywhere}
+.rb-term-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+.rb-term-sec .rb-term .rb-term-abbr{display:inline-block;margin:0;padding:2px 8px;border:1px solid color-mix(in srgb,var(--accent) 35%,var(--line));border-radius:7px;background:var(--accent-soft);color:var(--accent);font-size:.7rem;font-weight:700;line-height:1.5;letter-spacing:.01em;text-transform:none;white-space:nowrap}
+.rb-term .rb-term-name{font-size:.98rem;font-weight:700;color:var(--tx);line-height:1.35;min-width:0}
+.rb-term .rb-term-def{margin:0 0 10px;font-size:.86rem;line-height:1.68;color:var(--tx-soft)}
+.rb-term-meta{display:grid;grid-template-columns:minmax(72px,86px) minmax(0,1fr);gap:8px;padding:7px 0;border-top:1px solid var(--line);font-size:.8rem;line-height:1.55;color:var(--tx-soft)}
+.rb-term-k{font-size:.68rem;font-weight:700;line-height:1.5;letter-spacing:.05em;text-transform:uppercase;color:var(--mut)}
+.rb-term .rb-term-open{display:flex;align-items:center;justify-content:center;width:100%;min-height:38px;margin-top:10px;padding:7px 10px;border:1px solid var(--line);border-radius:10px;background:var(--card2);color:var(--tx);font-size:.8rem;font-weight:650;line-height:1.35;white-space:normal;text-align:center;cursor:pointer}
+.rb-term .rb-term-open:hover{border-color:var(--line2);background:var(--bg)}
+.rb-group-open{display:inline-flex;align-items:center;justify-content:center;min-height:38px;padding:7px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card2);color:var(--tx);font-size:.8rem;font-weight:650;line-height:1.35;white-space:normal;text-align:center;cursor:pointer}
+.rb-group-open:hover{border-color:var(--line2);background:var(--bg)}
+
+/* Gambar referensi + tombol zoom */
+.rb-term-shot .rb-term-shot-open{position:relative;display:block;width:100%;padding:0;border:0;border-radius:0;background:#0b0d11;cursor:zoom-in;overflow:hidden;min-height:140px;text-align:center}
+.rb-term-shot .rb-term-shot-open::after{content:'🔍 Zoom HD';position:absolute;right:7px;top:7px;padding:3px 7px;border-radius:7px;background:rgba(7,12,22,.82);border:1px solid var(--line2);color:#eef4ff;font-size:.66rem;font-weight:700;line-height:1.4;pointer-events:none}
+.rb-term-shot .rb-term-shot-open img{display:block;width:auto;max-width:100%;height:auto;max-height:420px;margin:0 auto;object-fit:contain;background:#0b0d11}
+.rb-term-shot .rb-term-srclink{display:inline-block;margin-left:4px;color:var(--accent2);font-weight:650;text-decoration:none;white-space:nowrap}
+.rb-term-shot .rb-term-srclink:hover{text-decoration:underline}
+.rb-term-shot figcaption{font-size:.76rem;line-height:1.55}
+.rb-term-img>.small,.rb-term-img>.rb-term-img-fb{padding:8px 10px;font-size:.8rem;line-height:1.55}
+.rb-term-gallery{margin-top:12px}
+.rb-term-photo figcaption{font-size:.83rem;line-height:1.62}
+
+/* Chart anatomi + tombol zoom */
+.rb-chart-wrap{margin-top:10px}
+.rb-chart-holder{border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--bg);cursor:zoom-in}
+.rb-chart-holder svg,.rb-alch-body svg.rb-chart{display:block;width:100%;height:auto;border:0;border-radius:0;background:transparent;cursor:zoom-in}
+.rb-term-chart-wrap{margin-top:10px}
+.rb-term-chart-wrap .rb-term-chart{margin-top:0;cursor:zoom-in}
+.rb-term-chart-wrap .rb-term-chart svg{cursor:zoom-in}
+.rb-chart-tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px}
+.rb-chart-tools .small{font-size:.76rem;line-height:1.5}
+.rb-zoom-btn{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:34px;padding:5px 10px;border:1px solid var(--line);border-radius:9px;background:var(--bg);color:var(--tx);font-size:.76rem;font-weight:650;line-height:1.3;white-space:normal;cursor:pointer}
+.rb-zoom-btn:hover{border-color:var(--line2);background:var(--card)}
+
+/* Chart live Alchemist */
+.rb-live-slot{margin-top:12px;border:1px solid var(--line);border-radius:12px;background:var(--card2);overflow:hidden;min-width:0}
+.rb-livebox{display:block;padding:12px;min-width:0;font-size:.84rem;line-height:1.6;letter-spacing:normal;text-transform:none;color:var(--tx-soft);text-align:left}
+.rb-live-slot .rb-livebox{padding:12px}
+.rb-live-top{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:9px}
+.rb-live-top .rb-pill{max-width:100%;white-space:normal;text-align:left;line-height:1.45;letter-spacing:0;text-transform:none;font-size:.72rem;padding:4px 9px}
+.rb-live-meta{font-size:.75rem;line-height:1.45;color:var(--mut);font-variant-numeric:tabular-nums}
+.rb-live-chart{position:relative;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:#0f172a;cursor:zoom-in}
+.rb-live-chart svg{display:block;width:100%;height:auto;max-width:100%}
+.rb-live-why{display:grid;gap:9px;margin-top:10px;font-size:.84rem;line-height:1.65;color:var(--tx-soft)}
+.rb-live-row{display:grid;gap:4px;min-width:0}
+.rb-live-k{font-size:.7rem;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--mut);line-height:1.45}
+.rb-live-text{margin:0;font-size:.84rem;line-height:1.68;color:var(--tx-soft);overflow-wrap:anywhere}
+.rb-live-marks{display:grid;gap:5px}
+.rb-live-mk{display:flex;align-items:flex-start;gap:7px;margin:0;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);font-size:.78rem;line-height:1.5;color:var(--tx-soft)}
+.rb-live-n{flex:none;display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;margin-top:1px;border-radius:50%;background:var(--b);color:#08101c;font-size:.66rem;font-weight:800;font-style:normal;line-height:1}
+.rb-live-mkl{min-width:0;overflow-wrap:anywhere}
+.rb-live-px{color:var(--tx);font-weight:700;font-variant-numeric:tabular-nums}
+.rb-live-mki{display:block;margin-top:1px;font-size:.72rem;line-height:1.45;color:var(--mut);font-variant-numeric:tabular-nums}
+.rb-live-rule{margin-top:8px;padding:8px 10px;border-left:3px solid var(--line2);border-radius:0 8px 8px 0;background:var(--bg);font-size:.82rem;line-height:1.62;color:var(--tx-soft);overflow-wrap:anywhere}
+.rb-live-rule b{display:block;margin-bottom:2px;font-size:.7rem;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--mut)}
+.rb-live-src{margin-top:10px;padding-top:8px;border-top:1px dashed var(--line);font-size:.75rem;line-height:1.6;color:var(--mut);overflow-wrap:anywhere}
+.rb-live-src b{color:var(--tx-soft)}
+.rb-live-btn{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;min-height:38px;margin-top:10px;padding:7px 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--tx);font-size:.8rem;font-weight:650;line-height:1.35;white-space:normal;text-align:center;cursor:pointer}
+.rb-live-btn:hover{border-color:var(--line2);background:var(--card)}
+.rb-live-load{padding:12px;font-size:.8rem;color:var(--mut)}
+.rb-live-err{margin:8px;padding:10px 11px;border:1px solid var(--warn-line);border-radius:9px;background:var(--warn-soft);font-size:.8rem;line-height:1.6;color:var(--warn)}
 .rb-live-tf{display:flex;gap:5px;flex-wrap:wrap;margin:8px 0}
-.rb-live-tf .x{min-height:28px;padding:4px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg)}
-.rb-live-tf .x.on{border-color:var(--b);color:var(--b);font-weight:800}
-.rb-live-modal .rb-live{margin-top:0;border:0;background:transparent;padding:0}
-.rb-live-modal .rb-live-why,.rb-live-modal .rb-live-rule{font-size:.82rem}
-.rb-live-tv{margin-top:10px;border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--bg)}
-.rb-live-tv summary{color:var(--tx)}
+.rb-live-tf .x{min-height:32px;padding:4px 11px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--tx)}
+.rb-live-tf .x.on{border-color:var(--b);color:var(--accent);font-weight:800}
+.rb-livebox.rb-live-modal{margin-top:0;padding:0;border:0;border-radius:0;background:transparent;font-size:.86rem}
+.rb-live-modal .rb-live-why,.rb-live-modal .rb-live-rule,.rb-live-modal .rb-live-text{font-size:.86rem}
+.rb-live-tv{margin-top:10px;border:1px solid var(--line);border-radius:10px;padding:9px 11px;background:var(--bg)}
+.rb-live-tv summary{color:var(--tx);line-height:1.5}
 @media(max-width:640px){
-  .rb-live{padding:6px}
-  .rb-live-why{font-size:.75rem}
-  .rb-live-rule{font-size:.73rem}
+  .rb-livebox,.rb-live-slot .rb-livebox{padding:10px}
+  .rb-live-text,.rb-live-why{font-size:.82rem}
+  .rb-live-rule{font-size:.8rem}
+  .rb-term-sec .rb-term{padding:12px}
+  .rb-term-meta{grid-template-columns:minmax(0,1fr);gap:2px}
+  .rb-term-sec .rb-terms{grid-template-columns:1fr}
 }
 
-/* Chart per istilah butuh lebar; kartu 230px terlalu sempit untuk candle + penanda. */
-.rb-term-sec .rb-terms{grid-template-columns:repeat(auto-fit,minmax(330px,1fr))}
-@media(max-width:640px){.rb-term-sec .rb-terms{grid-template-columns:1fr}}
+/* Zoom HD untuk gambar referensi dan chart SVG */
+.rb-zoom-open{overflow:hidden!important}
+.rb-zoom{position:fixed;inset:0;z-index:400;display:flex;align-items:stretch;justify-content:center;padding:10px;background:rgba(3,6,12,.93)}
+.rb-zoom[hidden]{display:none}
+.rb-zoom-panel{display:flex;flex-direction:column;width:100%;max-width:1440px;min-height:0;overflow:hidden;background:var(--card);border:1px solid var(--line2);border-radius:16px}
+.rb-zoom-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:10px 12px;border-bottom:1px solid var(--line);background:var(--card2)}
+.rb-zoom-title{flex:1 1 160px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.86rem;font-weight:700;color:var(--tx)}
+.rb-zoom-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.rb-zoom-actions .x,.rb-zoom-src{display:inline-flex;align-items:center;justify-content:center;min-height:34px;padding:5px 11px;border:1px solid var(--line);border-radius:9px;background:var(--bg);color:var(--tx);font-size:.82rem;font-weight:700;line-height:1.2;text-decoration:none;white-space:nowrap;cursor:pointer}
+.rb-zoom-actions .x:hover,.rb-zoom-src:hover{border-color:var(--line2);background:var(--card)}
+.rb-zoom-src[hidden]{display:none}
+.rb-zoom-pct{min-width:54px;text-align:center;font-size:.82rem;font-weight:700;color:var(--tx);font-variant-numeric:tabular-nums}
+.rb-zoom-stage{position:relative;flex:1 1 auto;min-height:0;overflow:hidden;display:grid;place-items:center;touch-action:none;cursor:grab;background:radial-gradient(circle at center,#0e1623,#060a10)}
+.rb-zoom-stage.drag{cursor:grabbing}
+.rb-zoom-canvas{display:grid;place-items:center;padding:16px;transform-origin:center center;will-change:transform}
+.rb-zoom-canvas img{display:block;width:auto;height:auto;max-width:92vw;max-height:78vh;border-radius:8px;background:#0b0d11;user-select:none;-webkit-user-drag:none}
+.rb-zoom-canvas svg{display:block;width:auto!important;height:auto!important;max-width:92vw!important;max-height:78vh!important;border:1px solid var(--line);border-radius:8px;background:#0f172a}
+.rb-zoom-hint{padding:8px 12px;border-top:1px solid var(--line);background:var(--card2);font-size:.72rem;line-height:1.5;color:var(--mut);text-align:center}
+html[data-theme=light] .rb-zoom-stage{background:#e9eef7}
+@media(max-width:640px){
+  .rb-zoom{padding:0}
+  .rb-zoom-panel{border-left:0;border-right:0;border-radius:0}
+  .rb-zoom-title{display:none}
+  .rb-zoom-actions{width:100%;justify-content:center}
+  .rb-zoom-canvas img,.rb-zoom-canvas svg{max-width:96vw!important;max-height:70vh!important}
+  .rb-zoom-hint{font-size:.68rem}
+}
