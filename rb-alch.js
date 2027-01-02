@@ -1073,13 +1073,15 @@ let ALCH_CHART_TICK = 0, ALCH_CHART_BOUND = false, ALCH_CHART_POLL = 0;
 function alTermDraw(el) {
   if (!el || el.getAttribute('data-alch-on')) return;
   el.setAttribute('data-alch-on', '1');
-  el.innerHTML = alSvgFor(el.getAttribute('data-alch-chart'));
+  var termName = el.getAttribute('data-term-art');
+  if (termName && typeof alchTermArtHtml === 'function') el.innerHTML = alchTermArtHtml(termName);
+  else el.innerHTML = alSvgFor(el.getAttribute('data-alch-chart'));
   el.removeAttribute('aria-busy');
 }
 function alTermPaintVisible() {
   ALCH_CHART_TICK = 0;
   const vh = window.innerHeight || 800;
-  Array.prototype.forEach.call(document.querySelectorAll('[data-alch-chart]:not([data-alch-on])'), function (el) {
+  Array.prototype.forEach.call(document.querySelectorAll('[data-term-art]:not([data-alch-on]),[data-alch-chart]:not([data-alch-on])'), function (el) {
     const r = el.getBoundingClientRect();
     if (r.bottom > -400 && r.top < vh + 400) alTermDraw(el);
   });
@@ -1093,7 +1095,7 @@ function alTermSchedule() {
   ALCH_CHART_TICK = setTimeout(alTermPaintVisible, 60);
 }
 function alTermMount() {
-  if (!document.querySelector('[data-alch-chart]:not([data-alch-on]),[data-alch-live]:not([data-alch-live-on])')) return;
+  if (!document.querySelector('[data-term-art]:not([data-alch-on]),[data-alch-chart]:not([data-alch-on]),[data-alch-live]:not([data-alch-live-on])')) return;
   if (!ALCH_CHART_BOUND) {
     ALCH_CHART_BOUND = true;
     document.addEventListener('scroll', alTermSchedule, true);
@@ -1138,7 +1140,6 @@ function alEntryGuideHtml() {
   ];
   return '<div class="card"><div class="rb-card-head"><h3>🧩 Gabungkan semua istilah → satu entry valid</h3><span class="rb-pill">Alchemist</span></div>'
     + '<div class="rb-note">Urutan ini dipakai saat menyusun sinyal: <b>arah dulu, level kedua, entry terakhir</b>. Timeframe kecil hanya mempertajam entry; tidak boleh melawan bias D1/H4.</div>'
-    + alChartBox(ALCH_SVG.flow(), 'Alur gabungan: arah → POI → sweep → MSS → FVG → LIMIT')
     + alSteps(steps)
     + '<div class="rb-term-rules">' + rules.map(function (r) { return '<div class="rb-term-rule"><b>' + alEsc(r[0]) + '</b>' + alEsc(r[1]) + '</div>'; }).join('') + '</div>'
     + '<div class="rb-callout warn" style="margin-top:10px"><b>Aturan entry paling penting:</b> LIMIT di 50% FVG atau proximal OB, SL 30 pip di luar struktur, TP2 ≥200 pip. Jika invalidasi struktur lebih jauh dari 30 pip, jangan paksakan — tunggu entry yang lebih dekat.</div></div>';
@@ -1146,7 +1147,8 @@ function alEntryGuideHtml() {
 
 /* Slot gambar referensi: diisi dari situs tepercaya yang terpasang di app
    (TradingView, Investopedia, BabyPips, CME, Gold.org, LBMA, Wikipedia) lewat
-   aksi alchImages. Bila tidak ada gambar, chart candle nyata tetap dipakai. */
+   aksi alchImages. Bila tidak ada gambar, catatan fallback ditampilkan dan
+   contoh anatomi di kartu istilah tetap dipakai. */
 function alImgSlotHtml(term, label) {
   return '<div class="rb-term-img" data-alch-img="' + alEsc(term) + '" aria-busy="true"><div class="small mut">Memuat gambar referensi ' + alEsc(label || term) + ' dari situs tepercaya…</div></div>';
 }
@@ -1182,34 +1184,30 @@ function alTermsHtml() {
   const sections = keys.map(function (k) {
     const c = ALCH_CHART_CASES[k] || ALCH_CHART_CASES.sweep;
     const rows = groups.get(k);
-    const first = rows[0].i;
     return '<section class="card rb-term-sec" id="alchsec-' + k + '">'
-      + '<div class="rb-card-head"><h3>' + alEsc(c.title) + '</h3><span class="rb-pill">' + alEsc(c.tf) + ' · ' + rows.length + ' istilah</span></div>'
-      + alCaseChartSlot(k)
-      + alImgSlotHtml(rows[0].t[0], c.title.split('·')[0].trim())
-      + '<div class="rb-chart-levels"><div><span>Entry — kenapa di situ</span><b>' + alEsc(c.entry) + '</b></div><div><span>Stop loss — 30 pip</span><b>' + alEsc(c.sl) + '</b></div><div><span>Take profit — TP2 200 pip</span><b>' + alEsc(c.tp) + '</b></div></div>'
-      + '<div class="rb-note" style="margin-top:8px"><b>Alasan:</b> ' + alEsc(c.why) + ' <span class="mut">Chart per istilah di bawah memakai candle TradingView terbaru; jika pola belum ada, statusnya area pantau — bukan penanda karangan.</span></div>'
-      + '<div class="rb-callout warn" style="margin-top:6px"><b>Invalidasi:</b> ' + alEsc(c.invalid) + '</div>'
+      + '<div class="rb-card-head"><h3>' + alEsc(c.title) + '</h3><span class="rb-pill">' + rows.length + ' istilah</span></div>'
       + '<div class="rb-terms">' + rows.map(function (r) {
         const t = r.t, tc = alTermCase(t);
+        const meta = typeof alchTermArtMeta === 'function' ? alchTermArtMeta(t[0]) : { sourceLabel: 'Sumber tepercaya', sourceUrl: '' };
+        const src = meta.sourceUrl ? ' <a class="rb-term-srclink" href="' + alEsc(meta.sourceUrl) + '" target="_blank" rel="noopener noreferrer">Sumber: ' + alEsc(meta.sourceLabel) + ' ↗</a>' : '';
         return '<div class="rb-term"><div class="rb-term-head"><span class="rb-term-abbr">' + alEsc(t[1]) + '</span><b class="rb-term-name">' + alEsc(t[0]) + '</b></div>'
           + '<p class="rb-term-def">' + alEsc(t[2]) + '</p>'
           + '<div class="rb-term-meta"><span class="rb-term-k">Dipakai</span><span>' + alEsc(t[3]) + '</span></div>'
           + '<div class="rb-term-meta"><span class="rb-term-k">Timeframe</span><span>' + alEsc(tc.tf) + '</span></div>'
-          + (typeof alLiveSlotHtml === 'function' ? alLiveSlotHtml(r.i, t, tc) : '')
-          + '<button type="button" class="x rb-term-open" onclick="alTermChart(' + r.i + ')">🔎 Chart besar + TradingView</button></div>';
+          + '<div class="rb-term-chart-wrap"><div class="rb-term-chart rb-term-art" data-term-art="' + alEsc(t[0]) + '" data-zoom-title="Contoh ' + alEsc(t[0]) + ' — ' + alEsc(t[1]) + '" aria-busy="true"><div class="rb-term-art-load">Memuat contoh gambar ' + alEsc(t[0]) + '…</div></div>'
+          + '<div class="rb-chart-tools"><button type="button" class="x rb-zoom-btn" onclick="alZoomChart(this)">🔍 Zoom HD</button><span class="small mut">Klik gambar untuk zoom dan menggeser.</span></div></div>'
+          + '<div class="rb-term-artcap"><b>Contoh ' + alEsc(t[0]) + '</b> · ' + alEsc(t[1]) + src + '</div>'
+          + '<button type="button" class="x rb-term-open" onclick="alTermChart(' + r.i + ')">🔎 Chart live + TradingView</button></div>';
       }).join('') + '</div>'
-      + '<div class="rb-chart-tools"><button class="x rb-group-open" type="button" onclick="alTermChart(' + first + ')">📈 Buka chart real-time kelompok ini</button></div>'
       + '</section>';
   }).join('');
-  return alEntryGuideHtml() + alRealChartsHtml()
+  return alEntryGuideHtml()
     + '<div class="card"><div class="rb-card-head"><h3>📚 Daftar istilah (' + ALCH_TERMS.length + ')</h3><span class="rb-pill">' + keys.length + ' kelompok</span></div>'
-    + '<div class="rb-note">Cari istilah, lalu baca arti, TF pemakaian, gambar referensi dari situs tepercaya, dan chart-nya. <b>Setiap istilah punya chart candle XAUUSD dari TradingView</b> dengan penanda di candle/harga yang tepat; chart besar menampilkan gambar referensi, aturan deteksi, alasan lokasi, invalidasi, dan cara cek di TradingView. Skema kelompok tetap ditampilkan sebagai anatomi pola. Angka SL/TP mengikuti mesin: SL 30 pip, TP2 ≥200 pip. <span class="mut">Penanda dihitung dari candle yang sudah close; pola SMC adalah interpretasi aturan, bukan garis resmi TradingView.</span></div>'
+    + '<div class="rb-note">Cari istilah, lalu baca arti, TF pemakaian, dan <b>gambar contoh akurat untuk istilah itu sendiri</b>. Setiap gambar digambar ulang sesuai definisi sumber tepercaya; <b>klik gambar atau tombol Zoom HD</b> untuk memperbesar dan menggeser. Tombol <b>Chart live + TradingView</b> membuka chart candle XAUUSD terbaru, gambar referensi dari situs tepercaya (dengan fallback), aturan deteksi, dan invalidasi. <span class="mut">Angka SL/TP mengikuti mesin: SL 30 pip, TP2 ≥200 pip. Pola SMC adalah interpretasi aturan, bukan garis resmi TradingView.</span></div>'
     + '<input placeholder="Cari istilah (mis. FVG, OB, MSS, premium)..." autocomplete="off" value="' + alEsc(ALCH.term) + '" oninput="alTerm(this.value)" style="margin:8px 0">'
     + '<div class="rb-pill-row rb-term-index">' + index + '</div></div>'
     + (sections || '<div class="rb-muted-box">Istilah tidak ditemukan.</div>');
 }
-
 function alTvInterval(tf) {
   const s = String(tf || '').toUpperCase();
   if (/M15/.test(s)) return '15';

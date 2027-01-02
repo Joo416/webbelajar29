@@ -861,7 +861,7 @@
     marks.filter(m => m.kind === 'zone').forEach(m => {
       const x1 = x(m.i), x2 = x(m.j == null || m.j <= m.i ? Math.min(bars - 1, m.i + 6) : m.j);
       out += '<rect x="' + x1 + '" y="' + y(m.p2) + '" width="' + Math.max(2, x2 - x1) + '" height="' + Math.max(2, y(m.p1) - y(m.p2)) + '" fill="' + m.color + '" fill-opacity=".13" stroke="' + m.color + '" stroke-opacity=".75" stroke-dasharray="4 4"/>';
-      if (!mini) out += '<text x="' + (x1 + 2) + '" y="' + (y(m.p2) - 3) + '" fill="' + m.color + '" font-size="10" font-family="sans-serif">' + alEsc(String(m.label).slice(0, 26)) + '</text>';
+      if (!mini) out += '<text x="' + (x1 + 2) + '" y="' + (y(m.p2) - 4) + '" fill="' + m.color + '" font-size="11.5" font-weight="600" font-family="sans-serif">' + alEsc(String(m.label).slice(0, 26)) + '</text>';
     });
     marks.filter(m => m.kind === 'line').forEach(m => {
       const yy = y(m.p);
@@ -871,20 +871,20 @@
       out += '<line x1="' + x1 + '" y1="' + yy + '" x2="' + (W - padR) + '" y2="' + yy + '" stroke="' + m.color + '" stroke-width="1.3" stroke-dasharray="' + (m.dash ? '5 4' : '') + '"/>';
       if (!mini) {
         const lab = String(m.label), show = /\d/.test(lab) ? lab : lab + ' · ' + f(m.p);
-        out += '<text x="' + (W - padR + 4) + '" y="' + (yy + 4) + '" fill="' + m.color + '" font-size="10" font-family="sans-serif">' + alEsc(show.slice(0, 26)) + '</text>';
+        out += '<text x="' + (W - padR + 4) + '" y="' + (yy + 4) + '" fill="' + m.color + '" font-size="11.5" font-weight="600" font-family="sans-serif">' + alEsc(show.slice(0, 26)) + '</text>';
       }
     });
     marks.filter(m => m.kind === 'point').forEach((m, k) => {
       const xx = x(m.i), yy = y(m.p);
       out += '<circle cx="' + xx + '" cy="' + yy + '" r="7.5" fill="' + m.color + '"/>';
-      out += '<text x="' + xx + '" y="' + (yy + 3.5) + '" fill="#08101c" font-size="9.5" font-weight="700" text-anchor="middle" font-family="sans-serif">' + (k + 1) + '</text>';
+      out += '<text x="' + xx + '" y="' + (yy + 3.8) + '" fill="#08101c" font-size="10.5" font-weight="800" text-anchor="middle" font-family="sans-serif">' + (k + 1) + '</text>';
     });
     if (!mini) {
       [hi - pad, (hi + lo) / 2, lo + pad].forEach(p => {
-        out += '<text x="' + (W - padR + 4) + '" y="' + (y(p) + 3) + '" fill="#94a3b8" font-size="10" font-family="sans-serif">' + f(p) + '</text>';
+        out += '<text x="' + (W - padR + 4) + '" y="' + (y(p) + 3) + '" fill="#c6d5e6" font-size="11.5" font-weight="600" font-family="sans-serif">' + f(p) + '</text>';
       });
     }
-    out += '<text x="' + padL + '" y="' + (H - 5) + '" fill="#94a3b8" font-size="10" font-family="sans-serif">' + alEsc(tm(view[0].t)) + ' → ' + alEsc(tm(view[view.length - 1].t)) + '</text>';
+    out += '<text x="' + padL + '" y="' + (H - 5) + '" fill="#c6d5e6" font-size="11.5" font-weight="600" font-family="sans-serif">' + alEsc(tm(view[0].t)) + ' → ' + alEsc(tm(view[view.length - 1].t)) + '</text>';
     out += '</svg>';
     return out;
   }
@@ -1004,10 +1004,10 @@
       return IMG.cache;
     });
   }
-  const IMG_FB = 'Gambar referensi belum bisa dimuat; chart candle nyata tetap dipakai.';
+  const IMG_FB = 'Gambar referensi belum bisa dimuat; contoh anatomi di kartu istilah tetap dipakai.';
   function imgBlock(term) {
     const list = IMG.cache[String(term || '').toLowerCase()] || [];
-    if (!list.length) return '<div class="small mut">Belum ada gambar referensi dari situs tepercaya untuk istilah ini; chart candle nyata tetap dipakai.</div>';
+    if (!list.length) return '<div class="small mut">Belum ada gambar referensi dari situs tepercaya untuk istilah ini; contoh anatomi di kartu istilah tetap dipakai.</div>';
     const figs = list.slice(0, 2).map(function (x) {
       const src = /^https?:\/\//i.test(String(x.imageUrl || '')) ? String(x.imageUrl) : '';
       if (!src) return '';
@@ -1047,7 +1047,9 @@
     Array.prototype.forEach.call(nodes, function (el) {
       if (batch.length >= 8) return;
       const r = el.getBoundingClientRect();
-      if (r.bottom < -320 || r.top > vh + 320) return;
+      /* Slot di dalam modal selalu dimuat: modal punya scroll sendiri dan
+         tidak memicu event scroll jendela. */
+      if (!el.closest('.rb-chart-modal') && (r.bottom < -320 || r.top > vh + 320)) return;
       const term = el.getAttribute('data-alch-img') || '';
       const k = term.toLowerCase();
       if (!term || seen[k]) return;
@@ -1058,7 +1060,7 @@
       Array.prototype.forEach.call(document.querySelectorAll('[data-alch-img]'), function (el) {
         if ((el.getAttribute('data-alch-img') || '').toLowerCase() !== t.toLowerCase()) return;
         const r = el.getBoundingClientRect();
-        if (r.bottom > -320 && r.top < vh + 320) el.setAttribute('data-img-on', '1');
+        if (el.closest('.rb-chart-modal') || (r.bottom > -320 && r.top < vh + 320)) el.setAttribute('data-img-on', '1');
       });
     });
     imgLoad(batch).then(function () {

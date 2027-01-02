@@ -28,7 +28,7 @@ test('Tema biru kehitaman: latar gelap biru, bukan oranye', () => {
   assert.doesNotMatch(CSS, /--accent:\s*#(e6a97c|e0a172|d8a657)/i);
   assert.match(LOGIN, /--bg:#040810/);
   assert.match(LOGIN, /--accent:#3d8ef0/);
-  assert.match(INDEX, /rb-v40\.css\?v=2026/);
+  assert.match(INDEX, /rb-v40\.css\?v=2027/);
 });
 
 test('Lapisan tema lama v37–v39 dihapus dan tidak dimuat lagi', () => {

@@ -1363,3 +1363,181 @@ html.rb-lite .rb-hero:after { display: none !important; }
 .rbm .rbm-modes { row-gap: 6px !important; }
 .rbm .rbm-col-head h4 { line-height: 1.25; }
 
+/* ==========================================================================
+   V48 — keterbacaan teks + latar modern (mode gelap dan terang)
+   Tujuan: teks tidak buram/samar (kontras & ukuran naik, bobot font nyata,
+   anti-aliasing dinamis), kartu & latar terasa modern tanpa efek berat.
+   ========================================================================== */
+:root, html[data-theme="dark"] {
+  --mut: #c0d0e2;
+  --bad: #b3c4d7;
+  --tx-soft: #e0e9f4;
+  --line: #1f3854;
+  --line2: #365b7e;
+}
+html[data-theme="light"] {
+  --mut: #2c455e;
+  --bad: #47607a;
+  --tx-soft: #1a2f43;
+  --line: #cbdff2;
+  --line2: #8fb6db;
+}
+html { background: var(--bg) !important; }
+body {
+  font-size: 16px !important;
+  line-height: 1.65 !important;
+  letter-spacing: 0 !important;
+  -webkit-font-smoothing: auto !important;
+  -moz-osx-font-smoothing: auto !important;
+  text-rendering: auto !important;
+}
+
+/* Latar modern: aurora lembut + kisi titik halus (ringan, tanpa blur) */
+html[data-theme="dark"] body, html:not([data-theme]) body {
+  background-color: #040810 !important;
+  background-image:
+    radial-gradient(rgba(148, 190, 255, .065) 1px, transparent 1.4px),
+    radial-gradient(1040px 540px at 6% -12%, rgba(61, 142, 240, .28), transparent 62%),
+    radial-gradient(820px 500px at 94% -6%, rgba(124, 108, 255, .18), transparent 64%),
+    radial-gradient(900px 620px at 74% 108%, rgba(36, 184, 196, .12), transparent 62%),
+    linear-gradient(180deg, #081a2f 0%, #050e1c 46%, #03070e 100%) !important;
+  background-size: 24px 24px, auto, auto, auto, auto !important;
+  background-repeat: repeat, no-repeat, no-repeat, no-repeat, no-repeat !important;
+  background-attachment: scroll !important;
+}
+html[data-theme="light"] body {
+  background-color: #eef5fc !important;
+  background-image:
+    radial-gradient(rgba(23, 105, 196, .085) 1px, transparent 1.4px),
+    radial-gradient(1040px 540px at 6% -12%, rgba(23, 105, 196, .17), transparent 62%),
+    radial-gradient(820px 500px at 94% -6%, rgba(99, 102, 241, .12), transparent 62%),
+    radial-gradient(900px 620px at 74% 108%, rgba(13, 148, 136, .10), transparent 62%),
+    linear-gradient(180deg, #f8fcff 0%, #eaf3fc 52%, #e3eefa 100%) !important;
+  background-size: 24px 24px, auto, auto, auto, auto !important;
+  background-repeat: repeat, no-repeat, no-repeat, no-repeat, no-repeat !important;
+  background-attachment: scroll !important;
+}
+html.rb-lite body { background-image: linear-gradient(180deg, #07182c 0%, #03070e 100%) !important; background-size: auto !important; }
+html[data-theme="light"].rb-lite body { background-image: linear-gradient(180deg, #f8fcff 0%, #e3eefa 100%) !important; background-size: auto !important; }
+
+/* Kepala & navigasi: kartu modern yang tenang */
+.topbar {
+  position: static !important;
+  background: var(--card) !important;
+  border: 1px solid var(--line) !important;
+  border-radius: 16px !important;
+  padding: 10px 14px !important;
+  margin: 0 0 14px !important;
+  box-shadow: none !important;
+}
+.tabs {
+  background: var(--card) !important;
+  border: 1px solid var(--line) !important;
+  border-radius: 14px !important;
+}
+.stabs { background: var(--field) !important; border: 1px solid var(--line) !important; border-radius: 12px !important; }
+.tabs button, .stabs button { font-weight: 600 !important; }
+.tabs button { font-size: .86rem !important; }
+.stabs button { font-size: .8rem !important; }
+.tabs button.on, .stabs button.on { font-weight: 700 !important; }
+
+/* Kartu: sudut lebih lembut + gradien tipis, tetap datar & ringan */
+.card, .rb-hero, .rb-hero-alch {
+  border-radius: 18px !important;
+  border-color: color-mix(in srgb, var(--line) 74%, var(--accent) 26%) !important;
+}
+html[data-theme="dark"] .card, html[data-theme="dark"] .rb-hero-alch {
+  background-image: linear-gradient(180deg, color-mix(in srgb, var(--card) 90%, var(--accent) 10%), var(--card) 46%) !important;
+}
+html[data-theme="light"] .card, html[data-theme="light"] .rb-hero-alch {
+  background-image: linear-gradient(180deg, #ffffff, color-mix(in srgb, var(--card) 95%, var(--accent) 5%)) !important;
+}
+.card h3, .rb-card-head h3 { font-size: 1.02rem !important; font-weight: 700 !important; letter-spacing: -.01em; }
+.rb-note { font-size: .92rem !important; line-height: 1.72 !important; color: var(--tx-soft) !important; }
+.rb-note b, .card .small b { color: var(--tx) !important; }
+.small { font-size: .89rem !important; line-height: 1.62 !important; }
+.mut, .small.mut { color: var(--mut) !important; }
+.rb-pill { font-size: .76rem !important; color: var(--tx-soft) !important; letter-spacing: 0 !important; text-transform: none; }
+.rb-eyebrow, .sub { font-size: .72rem !important; letter-spacing: .1em !important; }
+label { font-size: .78rem !important; letter-spacing: .035em !important; color: var(--mut) !important; }
+input, select, textarea { font-size: .95rem !important; }
+::placeholder { color: var(--mut) !important; opacity: 1 !important; }
+.rb-table, table { font-size: .89rem !important; }
+.rb-table thead th, table th, .rb-table th { font-size: .76rem !important; letter-spacing: .045em !important; color: var(--mut) !important; }
+.rb-table td { color: var(--tx-soft) !important; }
+b, strong, h1, h2, h3, h4 { font-weight: 700; }
+.x, .btn { font-weight: 600; }
+.x { border-radius: 10px !important; }
+
+/* Istilah Alchemist: kartu, gambar contoh per istilah, zoom */
+.rb-alch-body .card { overflow-wrap: anywhere; }
+.rb-term-sec .rb-term {
+  background: linear-gradient(180deg, var(--field), color-mix(in srgb, var(--field) 82%, var(--card) 18%)) !important;
+  border: 1px solid var(--line) !important;
+  border-radius: 16px !important;
+  padding: 15px !important;
+}
+.rb-term-sec .rb-term .rb-term-abbr { font-size: .74rem !important; font-weight: 700 !important; }
+.rb-term .rb-term-name { font-size: 1.03rem !important; font-weight: 700 !important; }
+.rb-term .rb-term-def { font-size: .91rem !important; line-height: 1.72 !important; color: var(--tx-soft) !important; }
+.rb-term-meta { font-size: .85rem !important; line-height: 1.6 !important; color: var(--tx-soft) !important; padding: 8px 0 !important; }
+.rb-term-k { font-size: .72rem !important; color: var(--mut) !important; }
+.rb-term-art {
+  background: #0b1526 !important;
+  border: 1px solid var(--line) !important;
+  border-radius: 12px !important;
+  overflow: hidden;
+  min-height: 150px;
+  cursor: zoom-in;
+}
+.rb-term-art svg { display: block; width: 100%; height: auto; }
+.rb-term-art-load { padding: 28px 12px; text-align: center; font-size: .84rem; color: var(--mut); }
+.rb-term-artcap { margin: 8px 2px 0; font-size: .82rem !important; line-height: 1.58 !important; color: var(--mut) !important; }
+.rb-term-artcap b { color: var(--tx) !important; }
+.rb-term-artcap .rb-term-srclink { color: var(--accent) !important; font-weight: 700; text-decoration: none; white-space: normal; }
+.rb-term-artcap .rb-term-srclink:hover { text-decoration: underline; }
+.rb-term .rb-term-open, .rb-group-open, .rb-zoom-btn {
+  min-height: 40px !important; font-size: .84rem !important; font-weight: 650 !important; border-radius: 11px !important;
+}
+.rb-chart-tools .small { font-size: .78rem !important; color: var(--mut) !important; }
+.rb-chart-holder, .rb-live-chart { border-color: var(--line) !important; border-radius: 12px !important; }
+.rb-livebox { color: var(--tx-soft); }
+.rb-live-text { font-size: .88rem !important; line-height: 1.7 !important; color: var(--tx-soft) !important; }
+.rb-live-k { font-size: .72rem !important; color: var(--mut) !important; }
+.rb-live-rule { font-size: .85rem !important; line-height: 1.65 !important; color: var(--tx-soft) !important; }
+.rb-live-src { font-size: .79rem !important; line-height: 1.62 !important; color: var(--mut) !important; }
+.rb-live-meta { font-size: .78rem !important; color: var(--mut) !important; }
+.rb-live-mk { font-size: .82rem !important; }
+.rb-live-mki { font-size: .76rem !important; color: var(--mut) !important; }
+.rb-live-btn { min-height: 40px !important; font-size: .84rem !important; }
+
+/* Fokus keyboard tetap jelas di kedua mode */
+:where(button, a, input, select, textarea, summary):focus-visible {
+  outline: 2px solid var(--accent) !important;
+  outline-offset: 2px !important;
+}
+@media (max-width: 640px) {
+  body { font-size: 15.5px !important; }
+  .topbar { padding: 10px 12px !important; border-radius: 14px !important; }
+  .card { padding: 14px !important; border-radius: 16px !important; }
+  .rb-term-sec .rb-term { padding: 13px !important; }
+}
+
+/* Teks kecil lain di seluruh aplikasi: kalender, statistik, panel musik */
+.rb-day .rb-dl { font-size: .62rem !important; opacity: 1 !important; color: var(--mut) !important; }
+.rb-day.sel .rb-dl { color: var(--btn-tx) !important; opacity: .95 !important; }
+.tabs .tb-ico { opacity: 1 !important; }
+.rb-kpi span { font-size: .76rem !important; color: var(--mut) !important; }
+.rb-step, .rb-callout, .rb-accordion summary, .rb-cl-item { font-size: .89rem !important; line-height: 1.68 !important; }
+.rb-callout { color: var(--tx-soft); }
+.rb-muted-box { font-size: .88rem !important; color: var(--tx-soft) !important; }
+.rb-achg button { font-size: .84rem !important; font-weight: 600 !important; }
+.rb-achg .n { font-size: .7rem !important; }
+.rb-topmenu, .theme-btn { font-size: .84rem !important; font-weight: 600 !important; }
+.rbm .rbm-now > span:last-child, .rbm .rbm-now span#rbm-sub { font-size: .76rem !important; color: var(--mut) !important; }
+.rbm .rbm-col-head h4 { font-size: .86rem !important; }
+.rbm-item-txt small { font-size: .72rem !important; color: var(--mut) !important; }
+.rbm .rbm-mode { font-size: .76rem !important; }
+.rbm-empty { font-size: .8rem !important; }
+.rbm .rbm-foot { font-size: .74rem !important; color: var(--mut) !important; }
+.rbm .rbm-times { font-size: .74rem !important; }

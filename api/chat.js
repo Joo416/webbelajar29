@@ -2872,15 +2872,20 @@ function alchImagesFor(term) {
   return memoize('alchimg|' + t.toLowerCase(), 12 * 3600000, async () => {
     const sk = keysOf('SERPER');
     if (!sk.length) return [];
-    const errs = [], dl = Date.now() + 12000, raw = await rotate('Serper', sk, k => serperImages(t + ' trading chart example', k), errs, dl, 'serper|');
+    /* Cari gambar hanya dari situs edukasi/keuangan tepercaya yang relevan
+       dengan istilah; hasil tetap difilter host dan tautan halamannya. */
+    const qImg = '"' + t + '" trading chart example (site:babypips.com OR site:investopedia.com OR site:tradingview.com OR site:stockcharts.com OR site:cmegroup.com)';
+    const errs = [], dl = Date.now() + 12000, raw = await rotate('Serper', sk, k => serperImages(qImg, k), errs, dl, 'serper|');
     /* Gagal koneksi/limit jangan disimpan sebagai hasil kosong 12 jam;
        biarkan percobaan berikutnya memakai key lain yang sehat. */
     if (!raw) { if (errs.length) throw new Error(errs[0]); return []; }
     if (!raw.length) return [];
     const seen = new Set();
+    const strong = /(^|\.)(babypips\.com|investopedia\.com|stockcharts\.com|tradingview\.com|cmegroup\.com)$/i;
+    const rank = u => { const h = host(u) || ''; return strong.test(h) ? 0 : (ALCH_IMG_HOST.test(h) ? 1 : 2); };
     return raw.filter(x => alchImgOk(x.page) || alchImgOk(x.imageUrl))
       .filter(x => { if (seen.has(x.imageUrl)) return false; seen.add(x.imageUrl); return true; })
-      .sort((a, b) => (b.w >= 480 ? 1 : 0) - (a.w >= 480 ? 1 : 0) || (b.w * b.h) - (a.w * a.h))
+      .sort((a, b) => rank(a.page || a.imageUrl) - rank(b.page || b.imageUrl) || (b.w >= 480 ? 1 : 0) - (a.w >= 480 ? 1 : 0) || (b.w * b.h) - (a.w * a.h))
       .slice(0, 2);
   });
 }
