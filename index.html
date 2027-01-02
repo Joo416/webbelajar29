@@ -306,7 +306,7 @@ const isUmum=()=>S.mapel.startsWith('Umum');
 
 /* ---------- TUTOR AI ---------- */
 /* ---------- BUAT SOAL (AI) ---------- */
-function cleanOpt(s){return String(s).replace(/^\s*[A-Da-d][.)]\s+/,'')}
+function cleanOpt(s){return String(s).replace(/^\s*(?:\(?[A-Ea-e][.)]|[-•*])\s+/,'')}
 /* ---------- BANK SOAL ---------- */
 // ✏️ [TEKS BISA DIUBAH] 🗂 TKA & Sekolah → Bank soal — fungsi loadBank(): tulisan yang tampil di web ada di dalam fungsi ini (di antara tanda > < atau di dalam tanda kutip).
 async function loadBank(){
@@ -462,14 +462,17 @@ const answered=k=>{const v=S.sel[k];return v!=null&&(Array.isArray(v)?v.length>0
 function entry(q,i){const t=q.tipe||'pg',v=S.sel[i];return{q:q.q,o:q.o||[],a:q.a,pick:v!=null?v:(t==='multi'?[]:t==='essay'?'':-1),e:q.e||'',tipe:t,sub:q.sub||'',src:(q.src||[]).slice(0,3),aiw:q.aiw||'',teks:q.teks||'',k:q.k||'',kw:q.kw||[],sc:t==='essay'?(S.sc[i]!=null?S.sc[i]:(q.sc!=null?q.sc:0)):null}}
 
 function normQ(x){
-  if(!x||!x.q)return null;const base={q:String(x.q),e:x.e?String(x.e):''};if(x.teks)base.teks=String(x.teks);const t=x.tipe;
-  if(t==='essay'){if(!x.k)return null;return{...base,tipe:'essay',o:[],a:0,k:String(x.k),kw:Array.isArray(x.kw)?x.kw.map(String).slice(0,8):[]}}
+  if(!x||!x.q)return null;const qt=cleanQOnly(x.q);if(!qt)return null;
+  const base={q:qt,e:x.e?cleanQText(x.e):''};if(x.teks)base.teks=cleanQText(x.teks);const t=x.tipe;
+  if(t==='essay'){if(!x.k)return null;return{...base,tipe:'essay',o:[],a:0,k:cleanQText(x.k),kw:Array.isArray(x.kw)?x.kw.map(v=>cleanQText(v)).filter(Boolean).slice(0,8):[]}}
   if(!Array.isArray(x.o)||x.o.length<2)return null;
-  if(t==='multi'||Array.isArray(x.a)){const a=[...new Set((Array.isArray(x.a)?x.a:[x.a]).filter(i=>Number.isInteger(i)&&i>=0&&i<x.o.length))];if(!a.length)return null;const o0=x.o.map(cleanOpt),cs=a.map(i=>o0[i]),o=shuffle(o0);return{...base,tipe:'multi',o,a:cs.map(c=>o.indexOf(c)).sort((p,q)=>p-q)}}
-  if(!Number.isInteger(x.a)||x.a<0||x.a>=x.o.length)return null;
-  const bs=t==='bs'||(x.o.length===2&&/^benar$/i.test(String(x.o[0]).trim())&&/^salah$/i.test(String(x.o[1]).trim())),tr=/^(benar|true)$/i;
-  if(bs)return{...base,o:['Benar','Salah'],a:tr.test(String(x.o[x.a]).trim())?0:1,tipe:'bs'};
-  const o0=x.o.map(cleanOpt),c=o0[x.a],o=shuffle(o0);return{...base,o,a:o.indexOf(c)};
+  const opts=x.o.map(cleanQText).map(s=>s.replace(/\n+/g,' '));
+  if(opts.some(s=>!s))return null;
+  if(t==='multi'||Array.isArray(x.a)){const a=[...new Set((Array.isArray(x.a)?x.a:[x.a]).filter(i=>Number.isInteger(i)&&i>=0&&i<opts.length))];if(!a.length)return null;const o0=opts.map(cleanOpt),cs=a.map(i=>o0[i]),o=shuffle(o0);return{...base,tipe:'multi',o,a:cs.map(c=>o.indexOf(c)).sort((p,q)=>p-q)}}
+  if(!Number.isInteger(x.a)||x.a<0||x.a>=opts.length)return null;
+  const bs=t==='bs'||(opts.length===2&&/^benar$/i.test(opts[0])&&/^salah$/i.test(opts[1])),tr=/^(benar|true)$/i;
+  if(bs)return{...base,o:['Benar','Salah'],a:tr.test(opts[x.a])?0:1,tipe:'bs'};
+  const o0=opts.map(cleanOpt),c=o0[x.a],o=shuffle(o0);return{...base,o,a:o.indexOf(c)};
 }
 const fixJ=s=>s.replace(/\\(["\\/bfnrtu])|\\/g,(a,g)=>g?a:'\\\\');
 /* ---- penjelasan & penilaian AI ---- */
@@ -1106,9 +1109,46 @@ async function delDupes(){
 /* ---------- parser JSON soal: aman untuk LaTeX & jawaban terpotong ---------- */
 const TEXCMD13='frac|dfrac|tfrac|forall|times|text|textbf|theta|tan|tau|to|top|triangle|therefore|beta|bar|binom|begin|bigcup|bigcap|bigg|big|bmod|boldsymbol|boxed|bullet|bot|nabla|neq|ne|neg|not|notin|nu|ni|rightarrow|right|rho|rangle|rm|underline|upsilon|uparrow';
 const TEXRE13=new RegExp('(\\\\+)('+TEXCMD13+')(?![a-zA-Z])','g');
+/* Karakter kontrol (baris baru/tab) di dalam string JSON membuat JSON.parse
+   gagal dan soal terbaca berantakan. Escape hanya di dalam tanda kutip. */
+function escCtl13(s){
+  let out='',str=false,esc=false;
+  for(let i=0;i<s.length;i++){
+    const ch=s[i];
+    if(str){
+      if(esc){out+=ch;esc=false;continue}
+      if(ch==='\\'){out+=ch;esc=true;continue}
+      if(ch==='"'){out+=ch;str=false;continue}
+      if(ch==='\n'){out+='\\n';continue}
+      if(ch==='\r'){continue}
+      if(ch==='\t'){out+='\\t';continue}
+      if(ch<' '){out+='\\u'+ch.charCodeAt(0).toString(16).padStart(4,'0');continue}
+      out+=ch;
+    }else if(ch==='"'){out+=ch;str=true}else out+=ch;
+  }
+  return out;
+}
 function fixJ2(s){
+  s=escCtl13(String(s));
   s=s.replace(TEXRE13,(m,bs,cmd)=>bs.length%2?bs+'\\'+cmd:m);
   return s.replace(/\\(["\\/bfnrtu])|\\/g,(a,g)=>g?a:'\\\\');
+}
+/* Teks soal yang dibuat AI sering membawa sisa markdown, nomor ganda, spasi
+   berlebih, atau baris baru liar. Rapikan sekali di sini agar semua tampilan
+   (pratinjau, bank soal, latihan) membaca teks yang sama dan rapi. */
+function cleanQText(s){
+  let t=String(s==null?'':s).replace(/\u00a0/g,' ').replace(/[\u200B-\u200D\uFEFF]/g,'').replace(/\r\n?/g,'\n');
+  t=t.replace(/\\n(?![a-zA-Z])/g,'\n').replace(/\t/g,' ');
+  t=t.replace(/^\s*```[a-zA-Z]*\s*/,'').replace(/\s*```\s*$/,'');
+  t=t.replace(/\*\*([^*]+)\*\*/g,'$1').replace(/__([^_]+)__/g,'$1').replace(/`([^`]+)`/g,'$1');
+  t=t.split('\n').map(l=>l.replace(/[ \t]+/g,' ').trim()).join('\n').replace(/\n{3,}/g,'\n\n').trim();
+  return t;
+}
+function cleanQOnly(s){
+  let t=cleanQText(s).replace(/\n+/g,' ').replace(/ {2,}/g,' ').trim();
+  t=t.replace(/^\s*(?:#\s*)?\d{1,3}[.)]\s+/,'').replace(/^\s*[-*•]\s+/,'');
+  if(/^["“]([\s\S]*)["”]$/.test(t))t=t.slice(1,-1).trim();
+  return t;
 }
 function salvageArr13(t){
   const i=t.indexOf('[');if(i<0)return null;let s=t.slice(i);
@@ -1237,7 +1277,7 @@ async function genBase(){
   const sys=`Kamu pembuat soal ${S.mapel} untuk ${S.sec==='trading'?'edukasi trading forex':'siswa Indonesia'}. ${kurInfo} ${bc?'Keluarkan HANYA JSON object {"teks":"teks bacaan informatif 120-200 kata yang berdasar sumber tepercaya","soal":[...]} dan semua soal harus bisa dijawab dari teks itu, tanpa teks lain dan tanpa markdown.':'Keluarkan HANYA JSON array valid tanpa teks lain dan tanpa markdown.'} Format item: {"q":"pertanyaan","o":["opsi1","opsi2","opsi3","opsi4"],"a":indeks_jawaban_benar,"e":"pembahasan singkat langkah demi langkah"}. ${jt13(jn,L)} ${lang}
 TINGKAT: ${lv}. PANDUAN: ${guide} SEMUA soal harus pas di tingkat ini: tidak lebih mudah dan tidak lebih sulit; istilah, angka, dan konteks lazim untuk tingkat itu.
 KEBARUAN (PENTING): kamu diberi daftar soal yang SUDAH ADA dan RANCANGAN per soal (gaya, konteks, proses berpikir). Ikuti rancangan nomor demi nomor. Dilarang mengulang, memparafrase, atau memakai kalimat pembuka, struktur, nama tokoh, konteks, atau angka yang sama dengan soal yang sudah ada maupun antar soal baru. Tiap soal menguji konsep/sub-topik yang berbeda.
-Aturan: soal jelas, tidak ambigu, tepat satu jawaban benar (kecuali jenis pilih-semua), ${math?'hitung ulang setiap perhitungan langkah demi langkah sebelum menetapkan kunci, ':'SETIAP fakta dan kunci jawaban harus didukung sumber tepercaya yang diberikan (utamakan resmi), jangan membuat soal dari fakta yang tidak bisa dipastikan, '}opsi tanpa awalan huruf, pengecoh masuk akal dan panjangnya seimbang. Rumus matematika ditulis LaTeX di antara \\\\( dan \\\\); semua backslash di dalam JSON wajib digandakan.`;
+Aturan: soal jelas, tidak ambigu, tepat satu jawaban benar (kecuali jenis pilih-semua), ${math?'hitung ulang setiap perhitungan langkah demi langkah sebelum menetapkan kunci, ':'SETIAP fakta dan kunci jawaban harus didukung sumber tepercaya yang diberikan (utamakan resmi), jangan membuat soal dari fakta yang tidak bisa dipastikan, '}opsi tanpa awalan huruf, pengecoh masuk akal dan panjangnya seimbang. Teks "q", opsi, dan pembahasan "e" berupa teks bersih: tanpa markdown (** atau tanda kutip balik), tanpa nomor/bullet di awal, tanpa baris baru di dalam pertanyaan atau opsi, spasi tunggal, kalimat tertutup rapi dengan tanda baca yang benar. Rumus matematika ditulis LaTeX di antara \\\\( dan \\\\); semua backslash di dalam JSON wajib digandakan.`;
   const vs=`Kamu pemeriksa soal ${S.mapel}. Periksa setiap soal terhadap ${math?'perhitungan ulang langkah demi langkah':'sumber tepercaya yang diberikan'} DAN tingkat ${lv} (${guide}). Perbaiki kunci jawaban, kata kunci, dan pembahasan yang salah; BUANG soal yang ambigu, punya lebih dari satu jawaban benar, tidak bisa dipastikan, atau tidak sesuai tingkat (terlalu mudah/sulit/materi di luar tingkat). Pertahankan field "teks", "tipe", "k", "kw" bila ada. ${lang} Keluarkan HANYA JSON array valid dengan format item yang sama, tanpa teks lain. Backslash di JSON wajib digandakan.`;
   const opG={temp:1,json:bc?'object':'array'},opV={temp:.2,json:'array'};
   const verified=[];let rej=0,unv=0,short=false;
@@ -1292,16 +1332,16 @@ function drawGen(){
     +'<label class="x" style="display:flex;gap:6px;align-items:center;font-weight:600;cursor:pointer"><input type="checkbox" style="width:16px" '+(show?'checked':'')+' onchange="S.genShow=this.checked;drawGen()"> Tampilkan kunci</label></div>'
     +'<div class="mut small" style="margin-bottom:8px">Kunci jawaban dan pembahasan disembunyikan saat pembuatan. Keduanya baru tampil di Latihan/Tryout setelah kamu menjawab.</div>'
     +S.gen.map((x,i)=>{
-      const o=(x.o||[]).map(function(t,k){return '<div class="small" style="padding:3px 0">'+esc(optL(k))+'. '+esc(t)+'</div>'}).join('');
+      const o=(x.o||[]).map(function(t,k){return '<div class="small" style="padding:3px 0">'+esc(optL(k))+'. '+fmt(t)+'</div>'}).join('');
       const kunci=x.tipe==='essay'
         ?'<div class="small">📝 Essay — jawaban ideal disembunyikan.</div>'
-        :(x.o||[]).map(function(t,k){const c=x.tipe==='multi'?(x.a||[]).includes(k):k===x.a;return '<div class="small" style="padding:3px 0">'+(c?'✅ ':'• ')+esc(t)+'</div>'}).join('');
+        :(x.o||[]).map(function(t,k){const c=x.tipe==='multi'?(x.a||[]).includes(k):k===x.a;return '<div class="small" style="padding:3px 0">'+(c?'✅ ':'• ')+fmt(t)+'</div>'}).join('');
       return '<div class="gi"><input type="checkbox" id="g'+i+'" checked><div>'
         +(x.teks&&(i===0||S.gen[i-1].teks!==x.teks)?'<details class="exp" style="margin-bottom:8px"><summary class="mut small" style="cursor:pointer">📖 Teks bacaan</summary>'+fmt(x.teks)+'</details>':'')
-        +'<b>'+esc(x.q)+'</b> '+(TL[x.tipe]?'<span class="mut small">['+TL[x.tipe]+']</span>':'')
+        +'<b>'+fmt(x.q)+'</b> '+(TL[x.tipe]?'<span class="mut small">['+TL[x.tipe]+']</span>':'')
         +(x.uv?' <span class="small">⚠️ belum terverifikasi</span>':'')
         +'<div class="mut">'+(show?kunci:o)+'</div>'
-        +(show&&x.e?'<div class="exp">💡 '+esc(x.e)+'</div>':'')
+        +(show&&x.e?'<div class="exp">💡 '+fmt(x.e)+'</div>':'')
         +(show&&i===0?srcLinks(x):'')
         +'</div><button class="x" onclick="dropGen13('+i+')">Tutup</button></div>';
     }).join('')
@@ -1471,7 +1511,12 @@ async function worldQs18(n){
   catch(e){throw new Error(e.name==='AbortError'?'Server terlalu lama menjawab.':e.message)}finally{clearTimeout(to)}
   let j;try{j=await r.json()}catch(e){throw new Error('Server error '+r.status)}
   if(!r.ok)throw new Error(j.error||'Soal dunia gagal dimuat');
-  return j.questions.map(q=>({q:q.q,o:q.o,a:q.a,e:q.e+(q.src&&q.src[0]?` [[${String(q.src[0].title).replace(/[|\]]/g,' ').slice(0,60)}|${q.src[0].uri}]]`:''),src:q.src,tipe:undefined}));
+  return j.questions.map(function(q){
+    const o=(q.o||[]).map(function(t){return cleanQText(t).replace(/\n+/g,' ')});
+    const key=cleanQText(q.o&&q.o[q.a]!=null?q.o[q.a]:'');
+    const a=key?o.indexOf(key):q.a;
+    return{q:cleanQOnly(q.q),o:o,a:a<0?q.a:a,e:cleanQText(q.e||'')+(q.src&&q.src[0]?` [[${String(q.src[0].title).replace(/[|\]]/g,' ').slice(0,60)}|${q.src[0].uri}]]`:''),src:q.src,tipe:undefined};
+  });
 }
 async function loadQs(n){
   if(isUmum())return worldQs18(Math.min(n,20));
@@ -2336,7 +2381,7 @@ input,select,textarea{background:var(--field)}
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Sora:wght@500;600;700&display=swap">
-<link rel="stylesheet" href="rb-modern.css?v=20261223a">
+<link rel="stylesheet" href="rb-modern.css?v=20270102a">
 <link rel="stylesheet" href="rb-v33.css?v=20261223a">
 <link rel="stylesheet" href="rb-v34.css?v=20261223a">
 <script src="bahasa-en-data.js?v=20261121a"></script>
@@ -2348,8 +2393,8 @@ input,select,textarea{background:var(--field)}
 <script src="rb-core.js?v=20261230d"></script>
 <script src="rb-content.js?v=20261230c"></script>
 <script src="rb-ui.js?v=20261230d"></script>
-<script src="rb-alch.js?v=20261231a"></script>
-<script src="rb-alch-live.js?v=20261220a"></script>
+<script src="rb-alch.js?v=20270102a"></script>
+<script src="rb-alch-live.js?v=20270102a"></script>
 <script src="rb-admin.js?v=20261130f"></script>
 <script src="rb-fav.js?v=20261223a"></script>
 <script src="rb-music.js?v=20261230b"></script>

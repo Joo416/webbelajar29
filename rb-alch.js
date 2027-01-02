@@ -1137,16 +1137,22 @@ function alEntryGuideHtml() {
     + '<div class="rb-callout warn" style="margin-top:10px"><b>Aturan entry paling penting:</b> LIMIT di 50% FVG atau proximal OB, SL 30 pip di luar struktur, TP2 ≥200 pip. Jika invalidasi struktur lebih jauh dari 30 pip, jangan paksakan — tunggu entry yang lebih dekat.</div></div>';
 }
 
+/* Slot gambar referensi: diisi dari situs tepercaya yang terpasang di app
+   (TradingView, Investopedia, BabyPips, CME, Gold.org, LBMA, Wikipedia) lewat
+   aksi alchImages. Bila tidak ada gambar, chart candle nyata tetap dipakai. */
+function alImgSlotHtml(term, label) {
+  return '<div class="rb-term-img" data-alch-img="' + alEsc(term) + '" aria-busy="true"><div class="small mut">Memuat gambar referensi ' + alEsc(label || term) + ' dari situs tepercaya…</div></div>';
+}
 function alRealChartsHtml() {
   const figures = [
-    ['metode%20amd.jpg', 'AMD / Power of Three — XAUUSD 30m', 'Chart nyata: <b>Accumulation</b> (range) → <b>Manipulation</b> (sapuan) → <b>Distribution</b> (arah). Ini dasar IPDA/Po3 dan CRT.'],
-    ['metode%20ict%20simple.jpg', 'BOS, CHoCH, likuiditas — XAUUSD 15m', 'Chart nyata: <b>BOS</b> searah tren, <b>CHoCH</b> saat struktur berubah, dan <b>liquidity</b> di high/low. Perhatikan urutan break-nya.'],
-    ['metode%20entry%20m5.jpg', 'Peta timeframe dari materi Anda', '1D–4H: direction, liquidity, supply/demand. 1H–15m: trend, breakout, reversal, OB, FVG, liquidity. 5m–1m: confirmation dan entry.']
+    ['AMD', 'AMD / Power of Three', 'Gambar referensi: <b>Accumulation</b> (range) → <b>Manipulation</b> (sapuan) → <b>Distribution</b> (arah). Dasar IPDA/Po3 dan CRT.'],
+    ['BOS', 'BOS, CHoCH, likuiditas', 'Gambar referensi: <b>BOS</b> searah tren, <b>CHoCH</b> saat struktur berubah, dan <b>liquidity</b> di high/low.'],
+    ['FVG', 'Fair Value Gap / FVG', 'Gambar referensi: celah tiga candle akibat displacement — magnet retest dan zona entry 50% (CE).']
   ];
-  return '<div class="card"><div class="rb-card-head"><h3>📸 Contoh chart nyata</h3><span class="rb-pill">materi XAUUSD</span></div>'
-    + '<div class="rb-note">Tiga gambar dari materi Anda, bukan chart karangan. Gunakan untuk mencocokkan istilah dengan bentuk candle sebenarnya; chart live ada di tombol setiap kelompok istilah.</div>'
+  return '<div class="card"><div class="rb-card-head"><h3>📸 Gambar istilah dari situs tepercaya</h3><span class="rb-pill">referensi nyata</span></div>'
+    + '<div class="rb-note">Gambar diambil dari situs sumber yang terpasang di app (TradingView, Investopedia, BabyPips, CME, Gold.org, LBMA, Wikipedia). Klik gambar untuk membuka halaman sumbernya. Bila gambar tidak bisa dimuat, chart candle XAUUSD nyata di tiap istilah tetap ditampilkan.</div>'
     + '<div class="rb-term-gallery">' + figures.map(function (f) {
-      return '<figure class="rb-term-photo"><img src="' + f[0] + '" alt="' + alEsc(f[1]) + '" loading="lazy"><figcaption><b>' + alEsc(f[1]) + '</b><br>' + f[2] + '</figcaption></figure>';
+      return '<figure class="rb-term-photo">' + alImgSlotHtml(f[0], f[1]) + '<figcaption><b>' + alEsc(f[1]) + '</b><br>' + f[2] + '</figcaption></figure>';
     }).join('') + '</div></div>';
 }
 
@@ -1173,6 +1179,7 @@ function alTermsHtml() {
     return '<section class="card rb-term-sec" id="alchsec-' + k + '">'
       + '<div class="rb-card-head"><h3>' + alEsc(c.title) + '</h3><span class="rb-pill">' + alEsc(c.tf) + ' · ' + rows.length + ' istilah</span></div>'
       + alCaseChartSlot(k)
+      + alImgSlotHtml(rows[0].t[0], c.title.split('·')[0].trim())
       + '<div class="rb-chart-levels"><div><span>Entry — kenapa di situ</span><b>' + alEsc(c.entry) + '</b></div><div><span>Stop loss — 30 pip</span><b>' + alEsc(c.sl) + '</b></div><div><span>Take profit — TP2 200 pip</span><b>' + alEsc(c.tp) + '</b></div></div>'
       + '<div class="rb-note" style="margin-top:8px"><b>Alasan:</b> ' + alEsc(c.why) + ' <span class="mut">Chart per istilah di bawah memakai candle TradingView terbaru; jika pola belum ada, statusnya area pantau — bukan penanda karangan.</span></div>'
       + '<div class="rb-callout warn" style="margin-top:6px"><b>Invalidasi:</b> ' + alEsc(c.invalid) + '</div>'
@@ -1189,7 +1196,7 @@ function alTermsHtml() {
   }).join('');
   return alEntryGuideHtml() + alRealChartsHtml()
     + '<div class="card"><div class="rb-card-head"><h3>📚 Daftar istilah (' + ALCH_TERMS.length + ')</h3><span class="rb-pill">' + keys.length + ' kelompok</span></div>'
-    + '<div class="rb-note">Cari istilah, lalu baca arti, TF pemakaian, dan chart-nya. <b>Setiap istilah punya chart candle XAUUSD dari TradingView</b> dengan penanda di candle/harga yang tepat; chart besar menampilkan aturan deteksi, alasan lokasi, invalidasi, dan cara cek di TradingView. Skema kelompok tetap ditampilkan sebagai anatomi pola. Angka SL/TP mengikuti mesin: SL 30 pip, TP2 ≥200 pip. <span class="mut">Penanda dihitung dari candle yang sudah close; pola SMC adalah interpretasi aturan, bukan garis resmi TradingView.</span></div>'
+    + '<div class="rb-note">Cari istilah, lalu baca arti, TF pemakaian, gambar referensi dari situs tepercaya, dan chart-nya. <b>Setiap istilah punya chart candle XAUUSD dari TradingView</b> dengan penanda di candle/harga yang tepat; chart besar menampilkan gambar referensi, aturan deteksi, alasan lokasi, invalidasi, dan cara cek di TradingView. Skema kelompok tetap ditampilkan sebagai anatomi pola. Angka SL/TP mengikuti mesin: SL 30 pip, TP2 ≥200 pip. <span class="mut">Penanda dihitung dari candle yang sudah close; pola SMC adalah interpretasi aturan, bukan garis resmi TradingView.</span></div>'
     + '<input placeholder="Cari istilah (mis. FVG, OB, MSS, premium)..." autocomplete="off" value="' + alEsc(ALCH.term) + '" oninput="alTerm(this.value)" style="margin:8px 0">'
     + '<div class="rb-pill-row rb-term-index">' + index + '</div></div>'
     + (sections || '<div class="rb-muted-box">Istilah tidak ditemukan.</div>');

@@ -901,6 +901,7 @@
       + '<div class="rb-live-top"><span class="rb-pill ' + (a.found ? 'g' : '') + '">' + (a.concept ? '📘 Bukan pola chart' : a.timeRule ? (a.found ? '🗓️ Jendela waktu' : '🗓️ Aturan waktu') : a.found ? '✅ Penanda terdeteksi' : a.proxy ? '👁️ Data pembanding terpisah' : '👁️ Area pantau') + '</span><span class="small mut">' + alEsc(tf) + ' · ' + (rows.length || 0) + ' candle · sampai ' + alEsc(tm(a.at)) + '</span></div>'
       + '<div class="rb-live-chart">' + svg(rows, a, { h: modal ? 340 : 190, bars: modal ? 110 : 64, mini: !modal }) + '</div>'
       + '<div class="rb-live-why"><b>Di mana:</b> ' + where + '<br><b>Kenapa di situ:</b> ' + alEsc(a.why) + '</div>'
+      + (modal ? '<div class="rb-term-img" data-alch-img="' + alEsc(t[0]) + '"><div class="small mut">Memuat gambar referensi ' + alEsc(t[0]) + ' dari situs tepercaya…</div></div>' : '')
       + (modal ? '<div class="rb-live-rule"><b>Aturan deteksi:</b> ' + alEsc(a.rule) + '</div><div class="rb-live-rule"><b>Invalidasi:</b> ' + alEsc(a.invalid) + '</div><div class="rb-live-rule"><b>Cek di TradingView:</b> ' + alEsc(a.check) + '</div>' : '')
       + '<div class="rb-live-src">' + alEsc('TradingView · FOREXCOM:XAUUSD · ' + tf) + ' · hanya candle yang sudah close; digambar ulang agar koordinat penanda presisi, bukan screenshot.' + (a.example ? ' Angka risiko ini contoh penerapan, bukan sinyal.' : '') + (a.proxy ? ' Tidak ada data pembanding di endpoint ini; tidak ada klaim divergensi.' : '') + (a.concept ? ' Istilah meta/psikologi tidak punya bentuk chart tunggal.' : '') + (a.timeRule ? ' Ini aturan waktu, bukan level harga.' : '') + '</div>'
       + (modal ? '' : '<button class="x rb-live-btn" type="button" onclick="alTermChart(' + i + ')">🔎 Chart besar + TradingView</button>')
@@ -963,6 +964,105 @@
       const r = el.getBoundingClientRect();
       if (r.bottom > -320 && r.top < vh + 320) drawSlot(el);
     });
+    paintImg();
+  }
+
+  /* ---------- gambar referensi tiap istilah dari situs tepercaya ---------- */
+  const IMG = { cache: {}, pending: {} };
+  function imgLoad(terms) {
+    const ask = terms.map(function (t) { return String(t || '').trim(); }).filter(Boolean);
+    const need = ask.filter(function (t) { return !IMG.cache[t.toLowerCase()]; });
+    if (!need.length) return Promise.resolve(IMG.cache);
+    const fresh = need.filter(function (t) { return !IMG.pending[t.toLowerCase()]; });
+    const send = (fresh.length ? fresh : need).slice(0, 8);
+    send.forEach(function (t) { IMG.pending[t.toLowerCase()] = 1; });
+    return Promise.resolve().then(function () {
+      if (typeof window.tcall !== 'function') throw new Error('API belum siap');
+      return window.tcall({ action: 'alchImages', terms: send });
+    }).then(function (j) {
+      const map = (j && j.images) || {};
+      send.forEach(function (t) {
+        const k = t.toLowerCase();
+        IMG.cache[k] = Array.isArray(map[k]) ? map[k] : [];
+        delete IMG.pending[k];
+      });
+      return IMG.cache;
+    }).catch(function () {
+      send.forEach(function (t) {
+        const k = t.toLowerCase();
+        delete IMG.pending[k];
+        IMG.cache[k] = IMG.cache[k] || [];
+      });
+      return IMG.cache;
+    });
+  }
+  const IMG_FB = 'Gambar referensi belum bisa dimuat; chart candle nyata tetap dipakai.';
+  function imgBlock(term) {
+    const list = IMG.cache[String(term || '').toLowerCase()] || [];
+    if (!list.length) return '<div class="small mut">Belum ada gambar referensi dari situs tepercaya untuk istilah ini; chart candle nyata tetap dipakai.</div>';
+    const figs = list.slice(0, 2).map(function (x) {
+      const src = /^https?:\/\//i.test(String(x.imageUrl || '')) ? String(x.imageUrl) : '';
+      if (!src) return '';
+      const page = /^https?:\/\//i.test(String(x.page || '')) ? String(x.page) : '';
+      const srcHost = x.source || (page ? page.replace(/^https?:\/\/(www\.)?/i, '').split('/')[0] : 'sumber tepercaya');
+      return '<figure class="rb-term-shot"><a href="' + alEsc(page || src) + '" target="_blank" rel="noopener noreferrer"><img src="' + alEsc(src) + '" alt="' + alEsc((x.title ? x.title + ' — ' : '') + term) + '" loading="lazy" referrerpolicy="no-referrer" onerror="alImgFail(this)"></a>'
+        + '<figcaption><b>' + alEsc(term) + '</b> · ' + alEsc(srcHost) + (x.title ? ' — ' + alEsc(String(x.title).slice(0, 90)) : '') + '</figcaption></figure>';
+    }).filter(Boolean);
+    if (!figs.length) return '<div class="small mut rb-term-img-fb">' + IMG_FB + '</div>';
+    return '<div class="rb-term-shots">' + figs.join('') + '</div>';
+  }
+  /* Gambar hotlink bisa ditolak situs sumber. Sembunyikan gambar yang gagal;
+     bila semua gagal, tampilkan catatan agar slot tidak kosong tanpa penjelasan. */
+  function imgFail(img) {
+    try {
+      const fig = img.closest('figure'); if (fig) fig.style.display = 'none';
+      const box = img.closest('.rb-term-shots');
+      if (!box) return;
+      const shown = Array.prototype.some.call(box.querySelectorAll('figure'), function (f) { return f.style.display !== 'none'; });
+      if (shown) return;
+      box.style.display = 'none';
+      const holder = box.parentNode;
+      if (holder && !holder.querySelector('.rb-term-img-fb')) {
+        const note = document.createElement('div');
+        note.className = 'small mut rb-term-img-fb';
+        note.textContent = IMG_FB;
+        holder.appendChild(note);
+      }
+    } catch (e) { /* biarkan chart live tetap tampil */ }
+  }
+  function paintImg() {
+    if (!document.querySelectorAll) return;
+    const vh = window.innerHeight || 800;
+    const nodes = document.querySelectorAll('[data-alch-img]:not([data-img-on])');
+    if (!nodes.length) return;
+    const batch = [], seen = {};
+    Array.prototype.forEach.call(nodes, function (el) {
+      if (batch.length >= 8) return;
+      const r = el.getBoundingClientRect();
+      if (r.bottom < -320 || r.top > vh + 320) return;
+      const term = el.getAttribute('data-alch-img') || '';
+      const k = term.toLowerCase();
+      if (!term || seen[k]) return;
+      seen[k] = 1; batch.push(term);
+    });
+    if (!batch.length) return;
+    batch.forEach(function (t) {
+      Array.prototype.forEach.call(document.querySelectorAll('[data-alch-img]'), function (el) {
+        if ((el.getAttribute('data-alch-img') || '').toLowerCase() !== t.toLowerCase()) return;
+        const r = el.getBoundingClientRect();
+        if (r.bottom > -320 && r.top < vh + 320) el.setAttribute('data-img-on', '1');
+      });
+    });
+    imgLoad(batch).then(function () {
+      batch.forEach(function (t) {
+        Array.prototype.forEach.call(document.querySelectorAll('[data-alch-img]'), function (el) {
+          if ((el.getAttribute('data-alch-img') || '').toLowerCase() !== t.toLowerCase()) return;
+          el.innerHTML = imgBlock(t);
+          el.setAttribute('data-img-on', '1');
+          el.removeAttribute('aria-busy');
+        });
+      });
+    });
   }
 
   function retry(i) {
@@ -1011,6 +1111,7 @@
         + '<div class="rb-chart-frame"><iframe src="' + alEsc(tvUrl(tf)) + '" title="TradingView XAUUSD ' + alEsc(t[0]) + '" loading="lazy" allowtransparency="true" scrolling="no"></iframe></div>'
         + '<div class="small mut" style="margin-top:6px">Chart iframe dipakai untuk verifikasi mandiri. Penanda presisi ada di chart candle di atas karena widget TradingView tidak menerima gambar kustom dari luar.</div></details>'
         + '<div class="small mut" style="margin-top:6px"><a href="https://www.tradingview.com/chart/?symbol=FOREXCOM%3AXAUUSD" target="_blank" rel="noopener" style="color:var(--b)">Buka chart penuh ↗</a></div>';
+      paintImg();
     }).catch(function (e) {
       if (!body) return;
       body.innerHTML = '<div class="rb-live-err"><b>Data candle belum tersedia.</b> ' + alEsc(String(e && e.message || e).slice(0, 200)) + '</div>'
@@ -1033,6 +1134,8 @@
   }
 
   window.alLivePaint = paint;
+  window.alImgPaint = paintImg;
+  window.alImgFail = imgFail;
   window.alLiveRetry = retry;
   window.alLiveSlotHtml = slotHtml;
   window.alTermTf = setTf;

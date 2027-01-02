@@ -93,11 +93,15 @@ function itemOf(id, title, channel, duration) {
 function ytKeys() {
   const out = [], add = v => String(v || '').split(/[\s,]+/).forEach(k => { if (k && out.indexOf(k) < 0) out.push(k); });
   add(process.env.YOUTUBE_API_KEYS);
+  /* Panel musik memakai YouTube Data API. Key boleh diberi nama
+     MUSIC_API_KEY_1..N (5 akun berbeda) selain YOUTUBE_API_KEY_1..N. */
+  add(process.env.MUSIC_API_KEYS);
   Object.keys(process.env)
-    .filter(n => /^YOUTUBE_API_KEY_\d+$/.test(n))
+    .filter(n => /^(YOUTUBE|MUSIC)_API_KEY_\d+$/.test(n))
     .sort((a, b) => Number(a.split('_').pop()) - Number(b.split('_').pop()))
     .forEach(n => add(process.env[n]));
   add(process.env.YOUTUBE_API_KEY);
+  add(process.env.MUSIC_API_KEY);
   return out;
 }
 let ytKeyIdx = 0;
@@ -133,8 +137,11 @@ async function officialAny(q) {
     if ((ytCool.get(key) || 0) > Date.now()) { errs.push('key ' + (n + 1) + ': sedang kena limit, dilewati'); continue; }
     try {
       const items = await official(q, key);
-      if (items.length) { ytKeyIdx = n; return { items: items, keyIndex: n, errs: errs }; }
-      errs.push('key ' + (n + 1) + ': hasil kosong');
+      /* Kunci sehat yang menjawab kosong bukan kunci rusak: jangan habiskan
+         key lain hanya karena kueri memang tidak punya hasil. */
+      ytKeyIdx = n;
+      if (!items.length) errs.push('key ' + (n + 1) + ': hasil kosong');
+      return { items: items, keyIndex: n, errs: errs };
     } catch (e) {
       errs.push('key ' + (n + 1) + ': ' + cut(e.message, 90));
       if (e.quota) ytCool.set(key, Date.now() + 10 * 60000);
